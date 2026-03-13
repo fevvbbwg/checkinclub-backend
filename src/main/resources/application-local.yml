@@ -1,0 +1,41 @@
+spring:
+  config:
+    activate:
+      on-profile: local
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/check_in_club
+    username: youngseo
+    password: 12345678
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql : true
+    properties:
+      hibernate:
+        format_sql: true
+        highlight_sql: true
+    open-in-view: false
+
+  sql:
+    init:
+      mode: never
+
+  jackson:
+    time-zone: Asia/Seoul
+
+jwt:
+  upload-dir: uploads/local
+
+cors:
+  allowed-origins:
+    - http://localhost:3000
+
+logging:
+  level:
+    org.springframework.web: info
+    org.hibernate.SQL: debug
+    org.hibernate.jdbc.bind: trace
+    com.checkinclub: debug
