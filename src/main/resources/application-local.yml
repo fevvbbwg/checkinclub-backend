@@ -28,10 +28,14 @@ spring:
 
 jwt:
   upload-dir: uploads/local
+  secret: VlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9y
+  expiration-ms: 3600000
+
 
 cors:
   allowed-origins:
     - http://localhost:3000
+
 
 logging:
   level:
