@@ -42,7 +42,7 @@ public class Action extends BaseEntity {
 
     @Column(columnDefinition = "TEXT")
     private String description;
-    
+
     @Column(name = "recurrence_rule", columnDefinition = "TEXT")
     private String recurrenceRule;
 
