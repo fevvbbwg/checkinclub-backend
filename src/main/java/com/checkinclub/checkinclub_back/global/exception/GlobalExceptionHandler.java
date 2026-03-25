@@ -72,7 +72,7 @@ public class GlobalExceptionHandler {
                 .body(response);
     }
 
-   
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleException(Exception e) {
         log.error("Unexpected Exception: ", e);
