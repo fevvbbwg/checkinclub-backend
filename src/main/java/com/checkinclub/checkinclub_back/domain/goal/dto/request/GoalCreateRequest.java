@@ -1,0 +1,23 @@
+package com.checkinclub.checkinclub_back.domain.goal.dto.request;
+
+
+import com.checkinclub.checkinclub_back.domain.goal.enums.GoalType;
+import lombok.Data;
+
+import java.time.LocalDate;
+import java.util.Map;
+
+@Data
+public class GoalCreateRequest {
+
+    private Long userId;
+
+    private GoalType goalType;
+
+    private String title;
+
+    private String description;
+    private String raceCourse;
+    private Map<String , Object> typeSpecificData;
+    private LocalDate targetDate;
+}
