@@ -1,12 +1,12 @@
 package com.checkinclub.checkinclub_back.service;
 
 
-import com.checkinclub.checkinclub_back.entity.User;
+import com.checkinclub.checkinclub_back.domain.user.entity.User;
 import com.checkinclub.checkinclub_back.dto.request.LoginRequest;
 import com.checkinclub.checkinclub_back.dto.request.SignupRequest;
 import com.checkinclub.checkinclub_back.dto.response.AuthResponse;
-import com.checkinclub.checkinclub_back.repository.UserRepository;
-import com.checkinclub.checkinclub_back.security.JwtTokenProvider;
+import com.checkinclub.checkinclub_back.global.security.JwtTokenProvider;
+import com.checkinclub.checkinclub_back.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -34,8 +34,8 @@ public class AuthService {
 
         User user = User.builder()
                 .username(signupRequest.getUsername())
-                .password(passwordEncoder.encode(signupRequest.getPassword()))
-                .name(signupRequest.getName())
+                .passwordHash(passwordEncoder.encode(signupRequest.getPassword()))
+                .email(signupRequest.getName())
                 .role("ROLE_USER")
                 .build();
 
@@ -65,7 +65,7 @@ public class AuthService {
             User user = userRepository.findByUsername(loginRequest.getUsername())
                     .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
 
-            return new AuthResponse(token , "Bear" , user.getUsername(), user.getName());
+            return new AuthResponse(token , "Bear" , user.getUsername(), user.getUsername());
 
 
         } catch(BadCredentialsException e) {
