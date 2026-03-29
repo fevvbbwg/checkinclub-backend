@@ -88,6 +88,7 @@ import com.checkinclub.checkinclub_back.domain.user.dto.request.SignupRequest;
 import com.checkinclub.checkinclub_back.domain.user.dto.response.UserResponse;
 import com.checkinclub.checkinclub_back.domain.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.user.repository.UserRepository;
+import com.checkinclub.checkinclub_back.global.security.CustomUserDetails;
 import com.checkinclub.checkinclub_back.global.security.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -143,7 +144,6 @@ public class UserService {
                 saved.getEmail()
         );
     }
-
     public UserResponse login(LoginRequest loginRequest){
         try {
             Authentication authentication = authenticationManager.authenticate(
@@ -152,23 +152,21 @@ public class UserService {
                             loginRequest.getPassword())
             );
 
-            org.springframework.security.core.userdetails.User principal =
-                    (org.springframework.security.core.userdetails.User) authentication.getPrincipal();
+            CustomUserDetails principal =
+                    (CustomUserDetails) authentication.getPrincipal();
+            String username = principal.getUsername();
 
-            String role = principal.getAuthorities().stream()
-                    .findFirst()
-                    .map(Object::toString)
-                    .orElse("ROLE_USER");
-
-            String token = jwtTokenProvider.createToken(principal.getUsername() , role);
-
-            User user = userRepository.findByUsername(loginRequest.getUsername())
+            User user = userRepository.findByUsername(username)
                     .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
 
-            return new UserResponse(token , "Bearer" , user.getUsername(), user.getEmail());
+            String token = jwtTokenProvider.createToken(user.getUsername(), user.getId(), user.getRole());
+
+            return new UserResponse(token, "Bearer", user.getUsername(), user.getEmail());
 
         } catch(BadCredentialsException e) {
             throw new RuntimeException("잘못된 사용자 이름 또는 비밀번호입니다.");
         }
     }
+
+
 }

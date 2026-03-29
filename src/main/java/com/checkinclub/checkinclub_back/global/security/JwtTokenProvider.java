@@ -5,7 +5,6 @@ import com.checkinclub.checkinclub_back.domain.user.service.CustomUserDetailsSer
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,14 +16,12 @@ import org.springframework.security.core.Authentication;
 
 import java.security.Key;
 import java.util.Date;
-
 @Slf4j
 @Component
 public class JwtTokenProvider {
 
     @Value("${jwt.secret}")
     private String secretKeyPlain;
-
 
     @Value("${jwt.expiration-ms}")
     private long validityInMilliseconds;
@@ -41,29 +38,33 @@ public class JwtTokenProvider {
         this.key = Keys.hmacShaKeyFor(secretKeyPlain.getBytes());
     }
 
-    public String createToken(String username , String role) {
-        Claims claims = Jwts.claims().setSubject(username);
-        claims.put("role" , role);
+    public String createToken(String username, Long userId, String role) {
+        Claims claims = Jwts.claims();
+        claims.put("userId", userId);
+        claims.put("role", role);
 
-        Date now =  new Date();
-        Date validity = new Date(now.getTime() + validityInMilliseconds);
-
+        Date now = new Date();
+        Date validity = new Date(now.getTime() + this.validityInMilliseconds);
 
         return Jwts.builder()
                 .setClaims(claims)
                 .setIssuedAt(now)
                 .setExpiration(validity)
-                .signWith(key, SignatureAlgorithm.HS256)
+                .signWith(key)
                 .compact();
-
     }
 
     public Authentication getAuthentication(String token) {
-        String username = getUsername(token);
-        UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-        return new UsernamePasswordAuthenticationToken(
-                userDetails , "", userDetails.getAuthorities());
+        Long userId = getUserId(token);
 
+        UserDetails userDetails =
+                userDetailsService.loadUserByUserId(userId);
+
+        return new UsernamePasswordAuthenticationToken(
+                userDetails,
+                null,
+                userDetails.getAuthorities()
+        );
     }
 
     public String getUsername(String token) {
@@ -74,9 +75,8 @@ public class JwtTokenProvider {
                 .getSubject();
     }
 
-
     public boolean validateToken(String token) {
-        try{
+        try {
             Jwts.parserBuilder()
                     .setSigningKey(key).build()
                     .parseClaimsJws(token);
@@ -86,5 +86,11 @@ public class JwtTokenProvider {
         }
         return false;
     }
-
+    public Long getUserId(String token) {
+        return ((Number) Jwts.parserBuilder()
+                .setSigningKey(key).build()
+                .parseClaimsJws(token)
+                .getBody()
+                .get("userId")).longValue();
+    }
 }
