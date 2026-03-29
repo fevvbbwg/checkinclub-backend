@@ -1,0 +1,26 @@
+package com.checkinclub.checkinclub_back.domain.dashboard.dto;
+
+import com.checkinclub.checkinclub_back.domain.action.dto.TodayActionDto;
+import com.checkinclub.checkinclub_back.domain.goal.dto.response.GoalResponse;
+import lombok.*;
+
+import java.util.List;
+
+@Getter
+@Setter
+@NoArgsConstructor @AllArgsConstructor
+@Builder
+public class DashboardResponse {
+
+    private Long userId;
+    private String username;
+    private String vehicleName;
+    private Integer vehicleLevel;
+    private Long totalDistance;
+    private Integer currentStreak;
+    private Integer energy;
+    private List<GoalResponse> activeGoals;
+    private List<TodayActionDto> todayActions;
+    private Integer todayCompletedCount;
+    private Integer todayTotalCount;
+}
