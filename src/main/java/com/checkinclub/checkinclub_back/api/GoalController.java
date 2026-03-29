@@ -58,11 +58,14 @@
 //        return ResponseEntity.ok(response);
 //    }
 //}
-package com.checkinclub.checkinclub_back.domain.goal.controller;
+package com.checkinclub.checkinclub_back.api;
 
 import com.checkinclub.checkinclub_back.domain.goal.dto.request.GoalCreateRequest;
 import com.checkinclub.checkinclub_back.domain.goal.dto.response.GoalResponse;
+import com.checkinclub.checkinclub_back.domain.goal.entity.Goal;
 import com.checkinclub.checkinclub_back.domain.goal.service.GoalService;
+import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
+import com.checkinclub.checkinclub_back.global.security.SecurityUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -72,14 +75,34 @@ import java.util.List;
 @RestController
 @RequestMapping("/goals")
 @RequiredArgsConstructor
+@CrossOrigin(origins = "*")
 public class GoalController {
 
     private final GoalService goalService;
 
     // 1. 목표 생성 (POST /goals)
     @PostMapping
-    public ResponseEntity<GoalResponse> createGoal(@RequestBody GoalCreateRequest request) {
-        return ResponseEntity.ok(goalService.createGoal(request));
+    public ResponseEntity<ApiResponse<GoalResponse>> createGoal(@RequestBody GoalCreateRequest request) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        GoalResponse response = goalService.createGoal(userId, request);
+        return ResponseEntity.ok(ApiResponse.raceSuccess(response, "새로운 레이스 코스가 설계되었습니다!!"));
+    }
+
+    @GetMapping("/mygoals")
+    public ResponseEntity<ApiResponse<List<GoalResponse>>> getMyGoals() {
+        Long userId = SecurityUtil.getCurrentUserId();
+        List<GoalResponse> response = goalService.getMyGoals(userId);
+        return ResponseEntity.ok(
+                ApiResponse.success(response, "진행 중인 레이스 목록입니다.")
+        );
+    }
+
+    @GetMapping("/{goalId}")
+    public ResponseEntity<ApiResponse<GoalResponse>> getGoal(@PathVariable("goalId") Long goalId) {
+        GoalResponse response = goalService.getGoalById(goalId);
+        return ResponseEntity.ok(
+                ApiResponse.success(response)
+        );
     }
 
     // 2. 특정 사용자의 목표 목록 조회 (GET /goals/users/{userId})
@@ -88,11 +111,6 @@ public class GoalController {
         return ResponseEntity.ok(goalService.getUserGoals(userId));
     }
 
-    // 3. 목표 상세 조회 (GET /goals/{goalId})
-    @GetMapping("/{goalId}")
-    public ResponseEntity<GoalResponse> getGoalById(@PathVariable Long goalId) {
-        return ResponseEntity.ok(goalService.getGoalById(goalId));
-    }
 
     // [추가] 4. 목표 수정 (PATCH /goals/{goalId})
     @PatchMapping("/{goalId}")

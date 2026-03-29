@@ -188,26 +188,27 @@
 //}
 package com.checkinclub.checkinclub_back.domain.goal.service;
 
-import com.checkinclub.checkinclub_back.domain.action.entity.Action;
-import com.checkinclub.checkinclub_back.domain.action.enums.ActionStatus;
-import com.checkinclub.checkinclub_back.domain.action.repository.ActionRepository;
 import com.checkinclub.checkinclub_back.domain.goal.dto.request.GoalCreateRequest;
 import com.checkinclub.checkinclub_back.domain.goal.dto.response.GoalResponse;
 import com.checkinclub.checkinclub_back.domain.goal.entity.Goal;
 import com.checkinclub.checkinclub_back.domain.goal.enums.GoalStatus;
+import com.checkinclub.checkinclub_back.domain.goal.enums.GoalType;
 import com.checkinclub.checkinclub_back.domain.goal.repository.GoalRepository;
 import com.checkinclub.checkinclub_back.domain.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.user.repository.UserRepository;
 import com.checkinclub.checkinclub_back.global.exception.BusinessException;
 import com.checkinclub.checkinclub_back.global.exception.ErrorCode;
+import com.checkinclub.checkinclub_back.infra.ai.service.AiService;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -218,24 +219,62 @@ public class GoalService {
 
     private final GoalRepository goalRepository;
     private final UserRepository userRepository;
-    private final ActionRepository actionRepository;
+    private final AiService aiService;
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
 
     @Transactional
-    public GoalResponse createGoal(GoalCreateRequest request) {
-        User user = userRepository.findById(request.getUserId())
+    public GoalResponse createGoal(Long userId, GoalCreateRequest request) {
+        User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
 
-        Goal goal = Goal.builder()
+        String aiRaw = aiService.analyzeGoalType(
+                request.getTitle(),
+                request.getUserContext() != null ? request.getUserContext() : "정보 없음"
+        );
+
+
+        GoalType goalType = GoalType.TYPE_D;
+        String raceCourse = request.getTitle() + " 그랑프리";
+        Map<String, Object> typeSpecificData = Map.of(
+                "target_days", 30, "success_days", 0, "current_streak", 0
+        );
+
+        try {
+            String cleaned = aiRaw
+                    .replaceAll("(?s)```json\\s*", "")
+                    .replaceAll("```", "")
+                    .trim();
+
+            JsonNode node = objectMapper.readTree(cleaned);
+            goalType = GoalType.valueOf(node.path("goalType").asText("TYPE_D"));
+            raceCourse = node.path("raceCourse").asText(raceCourse);
+
+            JsonNode dataNode = node.path("typeSpecificData");
+            if (!dataNode.isMissingNode()) {
+                typeSpecificData = objectMapper.convertValue(dataNode, Map.class);
+            }
+
+            log.info("AI 감독관 분석 완료 -> {} -> {} ", request.getTitle(), goalType);
+
+        } catch (Exception e) {
+            log.warn("AI 감독관 타입 분석 파싱 실패 , 기본값 TYPE_D(습관 지속형) 로 적용됨. : {} " , e.getMessage());
+        }
+
+        Goal savedGoal = goalRepository.save(Goal.builder()
                 .user(user)
-                .goalType(request.getGoalType())
+                .goalType(goalType)
                 .title(request.getTitle())
                 .description(request.getDescription())
-                .raceCourse(request.getRaceCourse())
-                .typeSpecificData(request.getTypeSpecificData())
+                .raceCourse(raceCourse)
+                .typeSpecificData(typeSpecificData)
+                .isAiGenerated(true)
                 .targetDate(request.getTargetDate())
-                .build();
+                .build());
 
-        return GoalResponse.from(goalRepository.save(goal));
+        log.info("사용자의 목표 생성 완료 !!! {} -> {}", savedGoal.getTitle(), savedGoal.getGoalType());
+
+        return toGoalResponse(savedGoal);
     }
 
     // [추가] 목표 수정 (PATCH)
@@ -255,6 +294,19 @@ public class GoalService {
         Goal goal = goalRepository.findById(goalId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.GOAL_NOT_FOUND));
         goal.softDelete();
+    }
+
+    @Transactional(readOnly = true)
+    public List<GoalResponse> getMyGoals(Long userId) {
+        return goalRepository.findByUserId(userId).stream()
+                .map(this::toGoalResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional(readOnly = true)
+    public Goal findById(Long goalId) {
+        return goalRepository.findById(goalId)
+                .orElseThrow(() -> new RuntimeException("목표를 찾을 수 없어요"));
     }
 
     // [수정] 리스트 조회 (삭제된 항목 제외)
@@ -291,5 +343,21 @@ public class GoalService {
         goal.setStatus(GoalStatus.COMPLETED);
         goal.setCompletionRate(BigDecimal.valueOf(100));
         return GoalResponse.from(goal);
+    }
+
+    public GoalResponse toGoalResponse(Goal goal) {
+        return GoalResponse.builder()
+                .goalId(goal.getId())
+                .goalType(goal.getGoalType())
+                .title(goal.getTitle())
+                .description(goal.getDescription())
+                .raceCourse(goal.getRaceCourse())
+                .status(goal.getStatus())
+                .completionRate(goal.getCompletionRate())
+                .typeSpecificData(goal.getTypeSpecificData())
+                .targetDate(goal.getTargetDate())
+                .progressMessage(goal.getProgressMessage())
+                .createdAt(goal.getCreatedAt())
+                .build();
     }
 }

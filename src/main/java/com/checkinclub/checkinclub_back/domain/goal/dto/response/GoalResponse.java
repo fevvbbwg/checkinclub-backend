@@ -60,7 +60,7 @@ import java.util.Map;
 @Data
 @Builder
 public class GoalResponse {
-    private Long id;
+    private Long goalId;
     private Long userId;
     private GoalType goalType;
     private String title;
@@ -77,7 +77,7 @@ public class GoalResponse {
 
     public static GoalResponse from(Goal goal) {
         return GoalResponse.builder()
-                .id(goal.getId())
+                .goalId(goal.getId())
                 .userId(goal.getUser().getId())
                 .goalType(goal.getGoalType())
                 .title(goal.getTitle())

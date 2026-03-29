@@ -15,8 +15,8 @@ public class GoalCreateRequest {
     private GoalType goalType;
 
     private String title;
-
     private String description;
+    private String userContext; // <- 사용자의 상황 컨텍스트 관련 기록용 필드 추가 !!!!
     private String raceCourse;
     private Map<String , Object> typeSpecificData;
     private LocalDate targetDate;

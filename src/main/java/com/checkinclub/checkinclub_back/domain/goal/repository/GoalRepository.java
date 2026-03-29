@@ -15,6 +15,7 @@ public interface GoalRepository  extends JpaRepository<Goal, Long> {
 
 
     List<Goal> findByUserIdAndStatus(Long userId, GoalStatus status);
+    List<Goal> findByUserId(Long userId);
     List<Goal> findByUserIdOrderByCreatedAtDesc(Long userId);
     List<Goal> findByUserIdAndIsAiGeneratedTrue(Long userId);
     List<Goal> findByUserIdAndGoalType(Long userId , GoalType goalType);
