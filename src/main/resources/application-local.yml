@@ -5,8 +5,8 @@ spring:
 
   datasource:
     url: jdbc:postgresql://localhost:5432/check_in_club
-    username: postgres
-    password: 1234
+    username: youngseo
+    password: 12345678
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -26,6 +26,8 @@ spring:
   jackson:
     time-zone: Asia/Seoul
 
+  main:
+    web-application-type: servlet
 jwt:
   upload-dir: uploads/local
   secret: VlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9y
@@ -37,9 +39,23 @@ cors:
     - http://localhost:3000
 
 
+
 logging:
   level:
     org.springframework.web: info
     org.hibernate.SQL: debug
     org.hibernate.jdbc.bind: trace
     com.checkinclub: debug
+
+gemini:
+  api:
+    key: 본인꺼 입력하시오
+    url: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent
+
+
+groq:
+  api:
+    key: 본인꺼 입력하시오
+    url: https://api.groq.com/openai/v1/chat/completions
+    model: llama-3.3-70b-versatile
+
