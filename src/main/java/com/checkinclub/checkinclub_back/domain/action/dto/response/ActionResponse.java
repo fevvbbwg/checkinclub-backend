@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
 @Builder
 public class ActionResponse {
 
-    private Long id;
+    private Long actionId;
     private Long goalId;
     private Long userId;
     private String title;
@@ -31,7 +31,7 @@ public class ActionResponse {
 
     public static ActionResponse from(Action action) {
         return ActionResponse.builder()
-                .id(action.getId())
+                .actionId(action.getId())
                 .goalId(action.getGoal().getId())
                 .userId(action.getUser().getId())
                 .title(action.getTitle())
