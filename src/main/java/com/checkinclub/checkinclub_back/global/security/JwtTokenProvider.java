@@ -46,8 +46,11 @@ public class JwtTokenProvider {
         Date now = new Date();
         Date validity = new Date(now.getTime() + this.validityInMilliseconds);
 
+
         return Jwts.builder()
-                .setClaims(claims)
+                .setSubject(username)
+                .claim("userId", userId)
+                .claim("role", role)
                 .setIssuedAt(now)
                 .setExpiration(validity)
                 .signWith(key)
@@ -55,10 +58,10 @@ public class JwtTokenProvider {
     }
 
     public Authentication getAuthentication(String token) {
-        Long userId = getUserId(token);
+        String username = getUsername(token);
 
         UserDetails userDetails =
-                userDetailsService.loadUserByUserId(userId);
+                userDetailsService.loadUserByUsername(username);
 
         return new UsernamePasswordAuthenticationToken(
                 userDetails,

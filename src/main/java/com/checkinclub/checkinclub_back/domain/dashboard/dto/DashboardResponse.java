@@ -14,6 +14,7 @@ public class DashboardResponse {
 
     private Long userId;
     private String username;
+    private String nickname;
     private String vehicleName;
     private Integer vehicleLevel;
     private Long totalDistance;

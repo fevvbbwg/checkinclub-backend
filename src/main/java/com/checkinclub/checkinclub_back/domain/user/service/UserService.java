@@ -117,13 +117,13 @@ public class UserService {
             throw new RuntimeException("이미 존재하는 사용자 이름입니다.");
         }
 
-        // 모든 필수 필드(NOT NULL)를 빌더에서 확실히 채워줌
         User user = User.builder()
                 .username(signupRequest.getUsername())
                 .passwordHash(passwordEncoder.encode(signupRequest.getPassword()))
                 .email(signupRequest.getEmail())
                 .role("ROLE_USER")
                 .vehicleLevel(1)
+                .nickname(signupRequest.getNickname())
                 .energy(100)
                 .vehicleName("starter cart")
                 .totalDistance(0L)

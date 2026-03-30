@@ -95,6 +95,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Swagger UI 관련 주소 전면 허용 추가
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-resources/**", "/webjars/**").permitAll()
+
                         // 기존 API 주소 허용
                         .requestMatchers("/users", "/users/**").permitAll()
                         .requestMatchers("/actions", "/actions/**").permitAll()

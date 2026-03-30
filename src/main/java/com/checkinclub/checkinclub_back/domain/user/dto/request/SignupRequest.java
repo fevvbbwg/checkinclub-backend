@@ -20,4 +20,10 @@ public class SignupRequest {
 
     @NotBlank(message = "이메일은 필수입니다.")
     private String email;
+
+    @NotBlank(message = "폰  번호는 선택입니다.")
+    private String phone;
+
+    @NotBlank(message = "유저이름은  필수입니다.")
+    private String nickname;
 }

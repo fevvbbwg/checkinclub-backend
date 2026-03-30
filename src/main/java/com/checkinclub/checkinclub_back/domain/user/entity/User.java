@@ -140,6 +140,9 @@ public class User extends BaseEntity {
     @Column(nullable = false)
     private String role;
 
+    @Column(nullable = false)
+    private String nickname;
+
 
     // 레이싱 성과 데이터
     @Column(name="total", nullable = false)

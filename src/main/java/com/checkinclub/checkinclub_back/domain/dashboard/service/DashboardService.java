@@ -76,6 +76,7 @@ public class DashboardService {
         return DashboardResponse.builder()
                 .userId(userId)
                 .username(user.getUsername())
+                .nickname(user.getNickname())
                 .vehicleName(user.getVehicleName())
                 .vehicleLevel(user.getVehicleLevel())
                 .totalDistance(user.getTotalDistance())

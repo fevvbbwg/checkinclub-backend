@@ -120,7 +120,7 @@ public class AiService {
 
     public String generateCheckinFeedback(String actionTitle, int streak) {
         String prompt = String.format("""
-                레이서가 오늘 액션을 완주했습니다! 레이싱 컨셉의 짧은 격려 메시지를 한 문장으로만 응답하세요.
+                레이서가 오늘 액션을 완주했습니다! 사용자의 컨텍스트를 반영한 레이싱 컨셉의 짧은 격려 메시지(5줄 정도)를  응답하세요.
                 이모지 포함. 한국어. 다른 텍스트 없이 메시지만.
                 
                 완주한 액션: %s
