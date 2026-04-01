@@ -1,13 +1,12 @@
 package com.checkinclub.checkinclub_back.api;
 
-import com.checkinclub.checkinclub_back.domain.user.dto.request.LoginRequest;
-import com.checkinclub.checkinclub_back.domain.user.dto.request.SignupRequest;
-import com.checkinclub.checkinclub_back.domain.user.dto.response.UserResponse;
-import com.checkinclub.checkinclub_back.domain.user.service.UserService;
+import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.LoginRequest;
+import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.SignupRequest;
+import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.UserResponse;
+import com.checkinclub.checkinclub_back.domain.personal.user.service.UserService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 

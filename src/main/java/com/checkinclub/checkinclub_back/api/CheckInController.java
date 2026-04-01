@@ -1,8 +1,8 @@
 package com.checkinclub.checkinclub_back.api;
 
-import com.checkinclub.checkinclub_back.domain.checkin.dto.request.CheckInRequest;
-import com.checkinclub.checkinclub_back.domain.checkin.dto.response.CheckInResponse;
-import com.checkinclub.checkinclub_back.domain.checkin.service.CheckInService;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.request.CheckInRequest;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.CheckInResponse;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.service.CheckInService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
 import com.checkinclub.checkinclub_back.global.security.SecurityUtil;
 import lombok.RequiredArgsConstructor;

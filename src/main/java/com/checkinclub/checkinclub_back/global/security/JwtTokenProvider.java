@@ -1,7 +1,7 @@
 package com.checkinclub.checkinclub_back.global.security;
 
 
-import com.checkinclub.checkinclub_back.domain.user.service.CustomUserDetailsService;
+import com.checkinclub.checkinclub_back.domain.personal.user.service.CustomUserDetailsService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;

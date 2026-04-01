@@ -1,6 +1,6 @@
 package com.checkinclub.checkinclub_back.global.security;
 
-import com.checkinclub.checkinclub_back.domain.user.entity.User;
+import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.GrantedAuthority;

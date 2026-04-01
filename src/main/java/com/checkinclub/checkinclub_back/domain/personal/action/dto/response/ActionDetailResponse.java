@@ -1,0 +1,29 @@
+package com.checkinclub.checkinclub_back.domain.personal.action.dto.response;
+
+import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.CheckInHistoryResponse;
+import lombok.*;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Getter @Setter
+@NoArgsConstructor @AllArgsConstructor
+@Builder
+public class ActionDetailResponse {
+    private Long actionId;
+    private Long goalId;
+    private String goalTitle;
+    private String title;
+    private String description;
+    private String verificationGuide;
+    private String recurrenceRule;
+    private Integer difficultyLevel;
+    private String status;
+    private Integer currentStreak;
+    private Integer successfulCheckins;
+    private Integer totalCheckins;
+    private BigDecimal completionRate;
+    private LocalDateTime nextCheckinDue;
+    private Boolean isDoneToday;
+    private List<CheckInHistoryResponse> checkInHistory;
+}

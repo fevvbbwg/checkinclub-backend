@@ -60,10 +60,9 @@
 //}
 package com.checkinclub.checkinclub_back.api;
 
-import com.checkinclub.checkinclub_back.domain.goal.dto.request.GoalCreateRequest;
-import com.checkinclub.checkinclub_back.domain.goal.dto.response.GoalResponse;
-import com.checkinclub.checkinclub_back.domain.goal.entity.Goal;
-import com.checkinclub.checkinclub_back.domain.goal.service.GoalService;
+import com.checkinclub.checkinclub_back.domain.personal.goal.dto.request.GoalCreateRequest;
+import com.checkinclub.checkinclub_back.domain.personal.goal.dto.response.GoalResponse;
+import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
 import com.checkinclub.checkinclub_back.global.security.SecurityUtil;
 import lombok.RequiredArgsConstructor;

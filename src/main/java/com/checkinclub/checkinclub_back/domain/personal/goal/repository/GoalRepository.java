@@ -1,0 +1,25 @@
+package com.checkinclub.checkinclub_back.domain.personal.goal.repository;
+
+import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
+import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus;
+import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+public interface GoalRepository  extends JpaRepository<Goal, Long> {
+
+
+    List<Goal> findByUserIdAndStatus(Long userId, GoalStatus status);
+    List<Goal> findByUserId(Long userId);
+    List<Goal> findByUserIdOrderByCreatedAtDesc(Long userId);
+    List<Goal> findByUserIdAndIsAiGeneratedTrue(Long userId);
+    List<Goal> findByUserIdAndGoalType(Long userId , GoalType goalType);
+
+    @Query("SELECT g FROM Goal g WHERE g.user.id = :userId AND g.status = 'ACTIVE' ORDER BY g.completionRate DESC")
+    List<Goal> findActiveGoalsOrderByCompletionRate(@Param("userId") Long userId);
+}
