@@ -5,8 +5,8 @@ spring:
 
   datasource:
     url: jdbc:postgresql://localhost:5432/check_in_club
-    username: youngseo
-    password: 12345678
+    username: postgres
+    password: 1234
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -49,13 +49,13 @@ logging:
 
 gemini:
   api:
-    key: 본인꺼 입력하시오
+    key:
     url: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent
 
 
 groq:
   api:
-    key: 본인꺼 입력하시오
+    key: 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
     url: https://api.groq.com/openai/v1/chat/completions
     model: llama-3.3-70b-versatile
 

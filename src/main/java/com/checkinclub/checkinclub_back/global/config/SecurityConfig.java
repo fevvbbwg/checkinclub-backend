@@ -1,68 +1,3 @@
-//package com.checkinclub.checkinclub_back.global.config;
-//
-//
-//import com.checkinclub.checkinclub_back.global.security.JwtAuthenticationFilter;
-//import com.checkinclub.checkinclub_back.global.security.JwtTokenProvider;
-//import lombok.RequiredArgsConstructor;
-//import org.springframework.context.annotation.Bean;
-//import org.springframework.context.annotation.Configuration;
-//import org.springframework.security.authentication.AuthenticationManager;
-//import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
-//import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-//import org.springframework.security.config.http.SessionCreationPolicy;
-//import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-//import org.springframework.security.crypto.password.PasswordEncoder;
-//import org.springframework.security.web.SecurityFilterChain;
-//import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-//
-//@Configuration
-//@RequiredArgsConstructor
-//public class SecurityConfig
-//{
-//
-//    private final JwtTokenProvider jwtTokenProvider;
-//
-//
-//    @Bean
-//    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-//
-//        http
-//                .csrf(csrf -> csrf.disable())
-//                .sessionManagement(session ->
-//                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-//                .authorizeHttpRequests(auth -> auth
-//                        .requestMatchers("/users", "/users/**").permitAll()
-//                        .requestMatchers("/actions", "/actions/**").permitAll()
-//                        .requestMatchers("/goals", "/goals/**").permitAll()
-//                        .anyRequest().authenticated()
-//                )
-//                .addFilterBefore(jwtAuthenticationFilter(),
-//                        UsernamePasswordAuthenticationFilter.class);
-//
-//
-//        return http.build();
-//
-//    }
-//
-//
-//    @Bean
-//    public JwtAuthenticationFilter jwtAuthenticationFilter() {
-//        return new JwtAuthenticationFilter(jwtTokenProvider);
-//    }
-//
-//    @Bean
-//    public PasswordEncoder passwordEncoder() {
-//        return new BCryptPasswordEncoder();
-//    }
-//
-//
-//    @Bean
-//    public AuthenticationManager authenticationManager(
-//            AuthenticationConfiguration configuration) throws Exception {
-//        return configuration.getAuthenticationManager();
-//    }
-//
-//}
 package com.checkinclub.checkinclub_back.global.config;
 
 import com.checkinclub.checkinclub_back.global.security.JwtAuthenticationFilter;
@@ -78,6 +13,11 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.Arrays;
 
 @Configuration
 @RequiredArgsConstructor
@@ -89,23 +29,51 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 
         http
+                // 1. CORS 설정 활성화
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                // 2. CSRF 비활성화 (Rest API 기준)
                 .csrf(csrf -> csrf.disable())
+                // 3. 세션 사용 안 함 (JWT 사용)
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // Swagger UI 관련 주소 전면 허용 추가
+                        // Swagger UI 및 관련 주소 허용
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-resources/**", "/webjars/**").permitAll()
+
+                        // [중요] 소셜 기능 API 허용 (이미지 명세 기준)
+                        .requestMatchers("/api/crew/**").permitAll()
+                        .requestMatchers("/api/feeds/**").permitAll()
 
                         // 기존 API 주소 허용
                         .requestMatchers("/users", "/users/**").permitAll()
                         .requestMatchers("/actions", "/actions/**").permitAll()
                         .requestMatchers("/goals", "/goals/**").permitAll()
+
+                        // 그 외 요청은 인증 필요
                         .anyRequest().authenticated()
                 )
+                // 4. JWT 필터 추가
                 .addFilterBefore(jwtAuthenticationFilter(),
                         UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    // 5. CORS 상세 설정 Bean
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration configuration = new CorsConfiguration();
+
+        // 모든 도메인에서의 요청 허용 (캡스톤 프로젝트 테스트용)
+        // Credentials가 true일 때는 AllowedOriginPatterns를 사용해야 함
+        configuration.setAllowedOriginPatterns(Arrays.asList("*"));
+        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        configuration.setAllowedHeaders(Arrays.asList("*"));
+        configuration.setAllowCredentials(true);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", configuration);
+        return source;
     }
 
     @Bean

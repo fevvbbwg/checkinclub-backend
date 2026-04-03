@@ -110,7 +110,7 @@ public class GoalController {
         return ResponseEntity.ok(goalService.getUserGoals(userId));
     }
 
-
+    //영서 너무 이쁘다 진자 어떡하지-이은제
     // [추가] 4. 목표 수정 (PATCH /goals/{goalId})
     @PatchMapping("/{goalId}")
     public ResponseEntity<GoalResponse> updateGoal(@PathVariable Long goalId, @RequestBody GoalCreateRequest request) {
