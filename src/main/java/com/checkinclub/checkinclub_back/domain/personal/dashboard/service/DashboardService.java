@@ -41,7 +41,7 @@ public class DashboardService {
                 .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없어요"));
 
         List<Goal> activeGoals =
-                goalRepository.findByUserIdAndStatus(userId, GoalStatus.ACTIVE);
+                goalRepository.findByUserIdAndStatus(userId, GoalStatus.GOAL_ACTIVE);
 
         List<Action> activeActions =
                 actionRepository.findByUserIdAndStatus(userId, ActionStatus.ACTIVE);
