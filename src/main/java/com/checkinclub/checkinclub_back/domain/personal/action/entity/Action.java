@@ -93,7 +93,7 @@ public class Action extends BaseEntity {
     }
 
     public boolean needsRedesign() {
-        return this.consecutiveFailures >= 3;  
+        return this.consecutiveFailures >= 3;
     }
 
     public void recordCheckIn(boolean isSuccess) {
