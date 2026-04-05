@@ -17,6 +17,13 @@ public interface ActionRepository extends JpaRepository<Action, Long> {
     List<Action> findByGoalIdAndStatus(Long goalId , ActionStatus status);
     List<Action> findByUserIdAndStatus(Long userId , ActionStatus status);
     List<Action> findByGoalId(Long goalId);
+    List<Action> findByUserIdAndStatusAndConsecutiveFailuresGreaterThanEqual(
+            Long userId, ActionStatus status, int failures
+    );
+    List<Action> findByStatusAndConsecutiveFailuresGreaterThanEqual(
+            ActionStatus status, int failures
+    );
+
 
 
     @Query("SELECT a FROM Action a WHERE a.user.id = :userId " +
