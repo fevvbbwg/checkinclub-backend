@@ -17,7 +17,7 @@ import java.util.List;
 public class ActionController {
 
     private final ActionService actionService;
-
+ // 수정
     @PostMapping("/{goalId}/actions/generate")
     public ResponseEntity<ApiResponse<List<ActionResponse>>> generateActions(
             @PathVariable Long goalId) {
