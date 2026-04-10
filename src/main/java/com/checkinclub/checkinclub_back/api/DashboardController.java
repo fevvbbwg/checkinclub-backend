@@ -1,7 +1,6 @@
 package com.checkinclub.checkinclub_back.api;
 
-
-import com.checkinclub.checkinclub_back.domain.personal.dashboard.dto.DashboardResponse;
+import com.checkinclub.checkinclub_back.domain.personal.dashboard.dto.DashboardAnalysisResponse;
 import com.checkinclub.checkinclub_back.domain.personal.dashboard.service.DashboardService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
 import com.checkinclub.checkinclub_back.global.security.SecurityUtil;
@@ -20,13 +19,12 @@ public class DashboardController {
 
     private final DashboardService dashboardService;
 
-
     @GetMapping
-    public ResponseEntity<ApiResponse<DashboardResponse>> getDashboard() {
+    public ResponseEntity<ApiResponse<DashboardAnalysisResponse>> getDashboard() {
         Long userId = SecurityUtil.getCurrentUserId();
-        DashboardResponse response = dashboardService.getDashboard(userId);
+        DashboardAnalysisResponse response = dashboardService.getAnalysis(userId);
         return ResponseEntity.ok(
-                ApiResponse.success(response, "오늘의 레이스 현황입니다.")
+                ApiResponse.success(response, "대시보드 분석 결과입니다.")
         );
     }
 }
