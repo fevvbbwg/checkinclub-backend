@@ -35,7 +35,8 @@ public class DailyRaceScheduler {
     private final AIInterventionService aiInterventionService;
 
     // 매일 자정 00:00 — 데일리 정산
-    @Scheduled(cron = "0 0 0 * * ?", zone = "Asia/Seoul")
+//    @Scheduled(cron = "0 0 0 * * ?", zone = "Asia/Seoul")
+    @Scheduled(cron = "*  1 * * * ?", zone = "Asia/Seoul")
     @Transactional
     public void dailySettlement() {
         log.info("-------------------[자정 정산] 시작 - {}----------------------", LocalDate.now());
@@ -109,7 +110,7 @@ public class DailyRaceScheduler {
  //@Scheduled(cron = "30 * * * * ?", zone = "Asia/Seoul") // 테스트용
 @Scheduled(cron = "0 2 0 * * ?", zone = "Asia/Seoul")
 public void aiInterventionScan() {
-        log.info("🤖 [AI 감독관] 자동 스캔 시작");
+        log.info(" [AI 감독관] 자동 스캔 시작");
         aiInterventionService.scanAndIntervene();
     }
 
