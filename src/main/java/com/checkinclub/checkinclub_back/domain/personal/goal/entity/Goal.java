@@ -155,7 +155,7 @@ public class Goal extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Builder.Default
-    private GoalStatus status = GoalStatus.ACTIVE;
+    private GoalStatus status = GoalStatus.GOAL_ACTIVE;
 
     @Column(name = "is_ai_generated")
     @Builder.Default

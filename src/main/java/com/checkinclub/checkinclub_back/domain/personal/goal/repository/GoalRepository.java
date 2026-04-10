@@ -20,6 +20,7 @@ public interface GoalRepository  extends JpaRepository<Goal, Long> {
     List<Goal> findByUserIdAndIsAiGeneratedTrue(Long userId);
     List<Goal> findByUserIdAndGoalType(Long userId , GoalType goalType);
 
+
     @Query("SELECT g FROM Goal g WHERE g.user.id = :userId AND g.status = 'ACTIVE' ORDER BY g.completionRate DESC")
     List<Goal> findActiveGoalsOrderByCompletionRate(@Param("userId") Long userId);
 }

@@ -199,6 +199,7 @@ import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepo
 import com.checkinclub.checkinclub_back.global.exception.BusinessException;
 import com.checkinclub.checkinclub_back.global.exception.ErrorCode;
 import com.checkinclub.checkinclub_back.infra.ai.service.AiService;
+import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -219,7 +220,7 @@ public class GoalService {
 
     private final GoalRepository goalRepository;
     private final UserRepository userRepository;
-    private final AiService aiService;
+    private final OllamaAIService aiService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
 
@@ -255,10 +256,10 @@ public class GoalService {
                 typeSpecificData = objectMapper.convertValue(dataNode, Map.class);
             }
 
-            log.info("AI 감독관 분석 완료 -> {} -> {} ", request.getTitle(), goalType);
+            log.info("--------------AI 감독관 분석 완료 -> {} -> {} --------------", request.getTitle(), goalType);
 
         } catch (Exception e) {
-            log.warn("AI 감독관 타입 분석 파싱 실패 , 기본값 TYPE_D(습관 지속형) 로 적용됨. : {} " , e.getMessage());
+            log.warn("--------------AI 감독관 타입 분석 파싱 실패 , 기본값 TYPE_D(습관 지속형) 로 적용됨. : {} --------------" , e.getMessage());
         }
 
         Goal savedGoal = goalRepository.save(Goal.builder()
@@ -272,7 +273,7 @@ public class GoalService {
                 .targetDate(request.getTargetDate())
                 .build());
 
-        log.info("사용자의 목표 생성 완료 !!! {} -> {}", savedGoal.getTitle(), savedGoal.getGoalType());
+        log.info("--------------사용자의 목표 생성 완료 !!! {} -> {}--------------", savedGoal.getTitle(), savedGoal.getGoalType());
 
         return toGoalResponse(savedGoal);
     }
@@ -327,7 +328,7 @@ public class GoalService {
     @Transactional
     public GoalResponse startGoal(Long goalId) {
         Goal goal = goalRepository.findById(goalId).orElseThrow(() -> new BusinessException(ErrorCode.GOAL_NOT_FOUND));
-        goal.setStatus(GoalStatus.ACTIVE);
+        goal.setStatus(GoalStatus.GOAL_ACTIVE);
         return GoalResponse.from(goal);
     }
 

@@ -16,4 +16,18 @@ public interface CheckInRepository extends JpaRepository<CheckIn, Long> {
     List<CheckIn> findByActionId(Long actionId);
 
     List<CheckIn> findByActionIdOrderByCheckinDateDesc(Long actionId);
+
+    List<CheckIn> findByUserIdAndCheckinDateBetween(
+            Long userId, LocalDate startDate, LocalDate endDate
+    );
+
+    List<CheckIn> findByUserIdAndCheckinDateBetweenOrderByCheckinDateAsc(
+            Long userId, LocalDate startDate, LocalDate endDate
+    );
+
+    long countByUserId(Long userId);
+
+    long countByUserIdAndStatus(Long userId, String status);
+
+    long countByUserIdAndIsLate(Long userId, boolean isLate);
 }

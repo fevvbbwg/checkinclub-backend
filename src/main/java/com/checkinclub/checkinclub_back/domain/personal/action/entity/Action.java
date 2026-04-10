@@ -79,6 +79,23 @@ public class Action extends BaseEntity {
     @Builder.Default
     private ActionStatus status = ActionStatus.ACTIVE;
 
+    @Column(name = "consecutive_failures")
+    @Builder.Default
+    private Integer consecutiveFailures = 0;
+
+    public void failAction() {
+        this.currentStreak = 0;
+        this.consecutiveFailures++;
+    }
+
+    public void successAction() {
+        this.consecutiveFailures = 0;
+    }
+
+    public boolean needsRedesign() {
+        return this.consecutiveFailures >= 3;
+    }
+
     public void recordCheckIn(boolean isSuccess) {
         this.totalCheckins++;
 

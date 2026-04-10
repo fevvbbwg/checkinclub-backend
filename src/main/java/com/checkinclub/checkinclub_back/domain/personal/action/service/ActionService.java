@@ -12,6 +12,7 @@ import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
 import com.checkinclub.checkinclub_back.domain.personal.goal.repository.GoalRepository;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
 import com.checkinclub.checkinclub_back.infra.ai.service.AiService;
+import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,7 +38,7 @@ public class ActionService {
     private final UserRepository userRepository;
     private final CheckInRepository checkInRepository;
     private final ObjectMapper objectMapper;
-    private final AiService aiService;
+    private final OllamaAIService aiService;
 
 
 @Transactional
@@ -55,7 +56,7 @@ public List<ActionResponse> generateActions(Long goalId) {
         typeDataJson = objectMapper.writeValueAsString(goal.getTypeSpecificData());
 
     } catch (JsonProcessingException e ){
-        log.warn("typeSpecificData 직렬화 실패 : {}" , e.getMessage());
+        log.warn("----------------typeSpecificData 직렬화 실패 : {}----------------" , e.getMessage());
     }
 
     String aiRaw = aiService.generateActions(
@@ -67,7 +68,7 @@ public List<ActionResponse> generateActions(Long goalId) {
 
 
     List<Action> savedActions = parseAndSaveActions(aiRaw, goal);
-    log.info("AI 감독관이 사용자 맞춤 액션 {}개 생성 완료  : {} " , savedActions.size() , goal.getTitle() );
+    log.info("----------------AI 감독관이 사용자 맞춤 액션 {}개 생성 완료  : {}---------------- " , savedActions.size() , goal.getTitle() );
     return savedActions.stream().map(this::toActionResponse).collect(Collectors.toList());
 
 }
@@ -109,7 +110,7 @@ public List<ActionResponse> generateActions(Long goalId) {
                         .build()));
             }
         } catch (Exception e) {
-            log.warn("AI 액션 파싱 실패, 기본 액션 생성: {}", e.getMessage());
+            log.warn("----------------AI 액션 파싱 실패, 기본 액션 생성: {}----------------", e.getMessage());
             actions.add(actionRepository.save(Action.builder()
                     .goal(goal)
                     .user(goal.getUser())

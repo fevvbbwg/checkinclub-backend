@@ -13,6 +13,7 @@ import com.checkinclub.checkinclub_back.domain.personal.goal.repository.GoalRepo
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
 import com.checkinclub.checkinclub_back.infra.ai.service.AiService;
+import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -35,7 +36,7 @@ public class CheckInService {
     private final ActionRepository actionRepository;
     private final GoalRepository goalRepository;
     private final UserRepository userRepository;
-    private final AiService aiService;
+    private final OllamaAIService aiService;
 
 
     @Transactional
@@ -73,7 +74,7 @@ public class CheckInService {
         user.completeRace(10L);
         userRepository.save(user);
 
-        log.info("체크인 완료!! : {} -> {}일 연속", action.getTitle(), action.getCurrentStreak());
+        log.info("-----------------체크인 완료!! : {} -> {}일 연속-----------------", action.getTitle(), action.getCurrentStreak());
 
         return CheckInResponse.builder()
                 .checkInId(checkIn.getId())
@@ -97,9 +98,9 @@ public class CheckInService {
             };
             goal.updateCompletionRate(rate.setScale(1, RoundingMode.HALF_UP));
             goalRepository.save(goal);
-            log.debug("달성률 업데이트: {} → {}%", goal.getTitle(), goal.getCompletionRate());
+            log.debug("-----------------달성률 업데이트: {} → {}%-----------------", goal.getTitle(), goal.getCompletionRate());
         } catch (Exception e) {
-            log.warn("달성률 재계산 실패: {}", e.getMessage());
+            log.warn("-----------------달성률 재계산 실패: {}-----------------", e.getMessage());
         }
     }
 
@@ -138,7 +139,7 @@ public class CheckInService {
                     action.getCurrentStreak() + 1
             );
         } catch (Exception e) {
-            log.warn("AI 피드백 생성 실패: {}", e.getMessage());
+            log.warn("-----------------AI 피드백 생성 실패: {}-----------------", e.getMessage());
             return "오늘도 완주! 계속 달려요 ";
         }
     }
