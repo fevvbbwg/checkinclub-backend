@@ -1,4 +1,4 @@
-package com.checkinclub.checkinclub_back.domain.personal.dashboard.dto;
+package com.checkinclub.checkinclub_back.domain.personal.home.dto;
 
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.TodayActionDto;
 import com.checkinclub.checkinclub_back.domain.personal.goal.dto.response.GoalResponse;
@@ -10,7 +10,7 @@ import java.util.List;
 @Setter
 @NoArgsConstructor @AllArgsConstructor
 @Builder
-public class DashboardResponse {
+public class HomeResponse {
 
     private Long userId;
     private String username;
