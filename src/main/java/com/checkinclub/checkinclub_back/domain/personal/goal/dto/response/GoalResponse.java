@@ -70,10 +70,13 @@ public class GoalResponse {
     private Boolean isAiGenerated;
     private BigDecimal completionRate;
     private Map<String, Object> typeSpecificData;
+    private LocalDate startDate;
     private LocalDate targetDate;
     private LocalDateTime createdAt;
     private long daysRemaining;
     private String progressMessage;
+    private String dDayLabel;
+
 
     public static GoalResponse from(Goal goal) {
         return GoalResponse.builder()
@@ -87,10 +90,17 @@ public class GoalResponse {
                 .isAiGenerated(goal.getIsAiGenerated())
                 .completionRate(goal.getCompletionRate())
                 .typeSpecificData(goal.getTypeSpecificData())
+                .startDate(goal.getStartDate())
                 .targetDate(goal.getTargetDate())
-                .createdAt(goal.getCreatedAt())
-                .daysRemaining(goal.getDaysRemaining())
                 .progressMessage(goal.getProgressMessage())
+                .daysRemaining(goal.getDaysRemaining())
+                .dDayLabel(buildDDayLabel(goal))
+                .createdAt(goal.getCreatedAt())
                 .build();
+    }
+
+    public static String buildDDayLabel(Goal goal) {
+        long days = goal.getDaysRemaining();
+        return days > 0 ? "D-" + days : "D-DAY";
     }
 }
