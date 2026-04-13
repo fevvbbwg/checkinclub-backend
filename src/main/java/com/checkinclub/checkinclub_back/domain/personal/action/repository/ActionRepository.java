@@ -1,6 +1,7 @@
 package com.checkinclub.checkinclub_back.domain.personal.action.repository;
 
 import com.checkinclub.checkinclub_back.domain.personal.action.entity.Action;
+import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionKind;
 import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -26,6 +27,7 @@ public interface ActionRepository extends JpaRepository<Action, Long> {
 
 
 
+
     @Query("SELECT a FROM Action a WHERE a.user.id = :userId " +
             "AND a.status = 'ACTIVE' " +
             "AND a.nextCheckinDue <= :deadline " +
@@ -40,4 +42,7 @@ public interface ActionRepository extends JpaRepository<Action, Long> {
             "AND a.nextCheckinDue < :now")
 
     List<Action> findOverdueActions(@Param("now") LocalDateTime now);
+
+    boolean existsByGoalIdAndUserIdAndKindAndStatus(Long id, Long id1, ActionKind actionKind, ActionStatus actionStatus);
+
 }

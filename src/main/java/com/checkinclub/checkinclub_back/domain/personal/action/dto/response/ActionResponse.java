@@ -1,6 +1,7 @@
 package com.checkinclub.checkinclub_back.domain.personal.action.dto.response;
 
 import com.checkinclub.checkinclub_back.domain.personal.action.entity.Action;
+import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionKind;
 import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionStatus;
 import lombok.Builder;
 import lombok.Data;
@@ -28,6 +29,7 @@ public class ActionResponse {
     private BigDecimal completionRate;
     private ActionStatus status;
     private LocalDateTime createdAt;
+    private ActionKind kind;
 
     public static ActionResponse from(Action action) {
         return ActionResponse.builder()
@@ -47,6 +49,7 @@ public class ActionResponse {
                 .completionRate(action.getCompletionRate())
                 .status(action.getStatus())
                 .createdAt(action.getCreatedAt())
+                .kind(action.getKind())
                 .build();
     }
 }

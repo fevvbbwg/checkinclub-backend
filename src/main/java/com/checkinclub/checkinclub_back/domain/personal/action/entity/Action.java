@@ -1,6 +1,6 @@
 package com.checkinclub.checkinclub_back.domain.personal.action.entity;
 
-
+import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionKind;
 import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionStatus;
 import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
@@ -44,13 +44,15 @@ public class Action extends BaseEntity {
     private String description;
 
     @Column(name = "recurrence_rule", columnDefinition = "TEXT")
-    private String recurrenceRule;
+    @Builder.Default
+    private String recurrenceRule = "DAILY";
 
     @Column(name = "next_checkin_due")
     private LocalDateTime nextCheckinDue;
 
-    @Column(name = "verification_method", length = 50)
-    private String verificationMethod;
+    @Column(name = "verification_method", nullable = false, length = 30)
+    @Builder.Default
+    private String verificationMethod = "CHECK_ONLY";
 
     @Column(name = "verification_guide", columnDefinition = "TEXT")
     private String verificationGuide;
@@ -76,12 +78,18 @@ public class Action extends BaseEntity {
     private BigDecimal completionRate = BigDecimal.ZERO;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
     @Builder.Default
     private ActionStatus status = ActionStatus.ACTIVE;
 
     @Column(name = "consecutive_failures")
     @Builder.Default
     private Integer consecutiveFailures = 0;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "action_kind", nullable = false, length = 20)
+    @Builder.Default
+    private ActionKind kind = ActionKind.EXECUTION;
 
     public void failAction() {
         this.currentStreak = 0;
@@ -112,7 +120,7 @@ public class Action extends BaseEntity {
     private void updateCompletionRate() {
         if (this.totalCheckins > 0) {
             this.completionRate = BigDecimal.valueOf(this.successfulCheckins)
-                    .divide(BigDecimal.valueOf(this.totalCheckins), 2, BigDecimal.ROUND_HALF_UP)
+                    .divide(BigDecimal.valueOf(this.totalCheckins), 2, java.math.RoundingMode.HALF_UP)
                     .multiply(BigDecimal.valueOf(100));
         }
     }

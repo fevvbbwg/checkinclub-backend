@@ -1,17 +1,15 @@
 package com.checkinclub.checkinclub_back.domain.personal.action.service;
 
-
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionDetailResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.entity.Action;
+import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionKind;
 import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionStatus;
 import com.checkinclub.checkinclub_back.domain.personal.action.repository.ActionRepository;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.CheckInHistoryResponse;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.CheckInRepository;
 import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
 import com.checkinclub.checkinclub_back.domain.personal.goal.repository.GoalRepository;
-import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
-import com.checkinclub.checkinclub_back.infra.ai.service.AiService;
 import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -33,116 +31,58 @@ import java.util.stream.Collectors;
 @Slf4j
 public class ActionService {
 
+    private static final String DEFAULT_EXECUTION_VERIFICATION = "CHECK_ONLY";
+    private static final String DEFAULT_MEASUREMENT_VERIFICATION = "NUMERIC_ONLY";
+    private static final String DAILY_RULE = "DAILY";
+
     private final ActionRepository actionRepository;
     private final GoalRepository goalRepository;
-    private final UserRepository userRepository;
     private final CheckInRepository checkInRepository;
     private final ObjectMapper objectMapper;
     private final OllamaAIService aiService;
 
+    @Transactional
+    public List<ActionResponse> generateActions(Long goalId) {
+        Goal goal = getGoal(goalId);
 
-@Transactional
-public List<ActionResponse> generateActions(Long goalId) {
-    Goal goal = goalRepository.findById(goalId)
-            .orElseThrow(() -> new RuntimeException("목표를 찾을 수 없습니다."));
+        List<Action> existing = actionRepository.findByGoalIdAndStatus(goalId, ActionStatus.ACTIVE);
+        if (!existing.isEmpty()) {
+            return existing.stream()
+                    .map(ActionResponse::from)
+                    .collect(Collectors.toList());
+        }
 
-    List<Action> existing = actionRepository.findByGoalIdAndStatus(goalId, ActionStatus.ACTIVE);
-    if(!existing.isEmpty()) {
-        return existing.stream().map(this::toActionResponse).collect(Collectors.toList());
+        String typeDataJson = serializeTypeSpecificData(goal);
+
+        String aiRaw = aiService.generateActions(
+                goal.getTitle(),
+                goal.getGoalType().name(),
+                typeDataJson,
+                "모든 액션은 DAILY 기반이어야 하고, 측정형 액션 1개 이상 포함하며, verificationMethod를 반드시 포함해."
+        );
+
+        List<Action> savedActions = parseAndSaveActions(aiRaw, goal);
+
+        log.info("AI 액션 {}개 생성 완료: {}", savedActions.size(), goal.getTitle());
+
+        return savedActions.stream()
+                .map(ActionResponse::from)
+                .collect(Collectors.toList());
     }
-
-    String typeDataJson = "{}";
-    try {
-        typeDataJson = objectMapper.writeValueAsString(goal.getTypeSpecificData());
-
-    } catch (JsonProcessingException e ){
-        log.warn("----------------typeSpecificData 직렬화 실패 : {}----------------" , e.getMessage());
-    }
-
-    String aiRaw = aiService.generateActions(
-            goal.getTitle(),
-            goal.getGoalType().name(),
-            typeDataJson,
-            " 현실적인 수준으로!"
-    ) ;
-
-
-    List<Action> savedActions = parseAndSaveActions(aiRaw, goal);
-    log.info("----------------AI 감독관이 사용자 맞춤 액션 {}개 생성 완료  : {}---------------- " , savedActions.size() , goal.getTitle() );
-    return savedActions.stream().map(this::toActionResponse).collect(Collectors.toList());
-
-}
 
     public List<ActionResponse> getTodayActions(Long userId) {
         LocalDateTime deadline = LocalDateTime.now().plusDays(1).withHour(23).withMinute(59);
         List<Action> actions = actionRepository.findTodayActions(userId, deadline);
+
         return actions.stream()
                 .map(ActionResponse::from)
                 .collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
     public List<ActionResponse> getActionsByGoal(Long goalId) {
         return actionRepository.findByGoalIdAndStatus(goalId, ActionStatus.ACTIVE).stream()
-                .map(this::toActionResponse)
+                .map(ActionResponse::from)
                 .collect(Collectors.toList());
-    }
-
-    private List<Action> parseAndSaveActions(String aiRaw, Goal goal) {
-        List<Action> actions = new ArrayList<>();
-        try {
-            String cleaned = aiRaw
-                    .replaceAll("(?s)```json\\s*", "")
-                    .replaceAll("```", "")
-                    .trim();
-
-            JsonNode root = objectMapper.readTree(cleaned);
-            for (JsonNode an : root.path("actions")) {
-                actions.add(actionRepository.save(Action.builder()
-                        .goal(goal)
-                        .user(goal.getUser())
-                        .title(an.path("title").asText("액션"))
-                        .description(an.path("description").asText(""))
-                        .verificationGuide(an.path("verificationGuide").asText("완료 후 체크인"))
-                        .recurrenceRule(an.path("recurrenceRule").asText("DAILY"))
-                        .difficultyLevel(an.path("difficultyLevel").asInt(2))
-                        .nextCheckinDue(tomorrow())
-                        .build()));
-            }
-        } catch (Exception e) {
-            log.warn("----------------AI 액션 파싱 실패, 기본 액션 생성: {}----------------", e.getMessage());
-            actions.add(actionRepository.save(Action.builder()
-                    .goal(goal)
-                    .user(goal.getUser())
-                    .title(goal.getTitle() + " 실천하기")
-                    .description("목표 달성을 위한 매일의 행동")
-                    .verificationGuide("완료 후 체크인 버튼 클릭")
-                    .recurrenceRule("DAILY")
-                    .difficultyLevel(2)
-                    .nextCheckinDue(tomorrow())
-                    .build()));
-        }
-        return actions;
-    }
-    private LocalDateTime tomorrow() {
-        return LocalDateTime.now().plusDays(1).withHour(23).withMinute(59).withSecond(0);
-    }
-
-    public ActionResponse toActionResponse(Action action) {
-        return ActionResponse.builder()
-                .actionId(action.getId())
-                .goalId(action.getGoal().getId())
-                .title(action.getTitle())
-                .description(action.getDescription())
-                .verificationGuide(action.getVerificationGuide())
-                .recurrenceRule(action.getRecurrenceRule())
-                .difficultyLevel(action.getDifficultyLevel())
-                .currentStreak(action.getCurrentStreak())
-                .successfulCheckins(action.getSuccessfulCheckins())
-                .completionRate(action.getCompletionRate())
-                .status(action.getStatus())
-                .nextCheckinDue(action.getNextCheckinDue())
-                .build();
     }
 
     @Transactional(readOnly = true)
@@ -155,9 +95,8 @@ public List<ActionResponse> generateActions(Long goalId) {
         }
 
         boolean isDoneToday = checkInRepository
-                .findByActionIdAndCheckinDate(actionId, LocalDate.now())
+                .findByActionIdAndUserIdAndCheckinDate(actionId, userId, LocalDate.now())
                 .isPresent();
-
 
         List<CheckInHistoryResponse> history = checkInRepository
                 .findByActionIdOrderByCheckinDateDesc(actionId)
@@ -185,7 +124,145 @@ public List<ActionResponse> generateActions(Long goalId) {
                 .build();
     }
 
+    private Goal getGoal(Long goalId) {
+        return goalRepository.findById(goalId)
+                .orElseThrow(() -> new RuntimeException("목표를 찾을 수 없습니다."));
+    }
 
+    private String serializeTypeSpecificData(Goal goal) {
+        try {
+            return objectMapper.writeValueAsString(goal.getTypeSpecificData());
+        } catch (JsonProcessingException e) {
+            log.warn("typeSpecificData 직렬화 실패: {}", e.getMessage());
+            return "{}";
+        }
+    }
 
+    private List<Action> parseAndSaveActions(String aiRaw, Goal goal) {
+        try {
+            String cleaned = cleanAiJson(aiRaw);
+            JsonNode root = objectMapper.readTree(cleaned);
 
+            List<Action> saved = new ArrayList<>();
+            boolean hasMeasurement = false;
+
+            for (JsonNode actionNode : root.path("actions")) {
+                Action action = buildActionFromAiNode(actionNode, goal);
+                if (action.getKind() == ActionKind.MEASUREMENT) {
+                    hasMeasurement = true;
+                }
+                saved.add(actionRepository.save(action));
+            }
+
+            if (!hasMeasurement) {
+                log.warn("MEASUREMENT 액션 없음 → 기본 측정 액션 추가");
+                saved.add(actionRepository.save(buildDefaultMeasurementAction(goal)));
+            }
+
+            return saved;
+        } catch (Exception e) {
+            log.warn("AI 액션 파싱 실패, 기본 액션 생성: {}", e.getMessage());
+            return createFallbackActions(goal);
+        }
+    }
+
+    private String cleanAiJson(String aiRaw) {
+        return aiRaw
+                .replaceAll("(?s)```json\\s*", "")
+                .replaceAll("```", "")
+                .trim();
+    }
+
+    private Action buildActionFromAiNode(JsonNode actionNode, Goal goal) {
+        ActionKind kind = parseActionKind(actionNode.path("kind").asText("EXECUTION"));
+
+        String title = actionNode.path("title").asText("오늘 실천하기");
+        String description = actionNode.path("description").asText("");
+        String verificationGuide = actionNode.path("verificationGuide").asText("완료 후 체크인");
+        String verificationMethod = parseVerificationMethod(
+                actionNode.path("verificationMethod").asText(null),
+                kind
+        );
+        int difficultyLevel = actionNode.path("difficultyLevel").asInt(2);
+
+        return Action.builder()
+                .goal(goal)
+                .user(goal.getUser())
+                .title(title)
+                .description(description)
+                .verificationGuide(verificationGuide)
+                .verificationMethod(verificationMethod)
+                .recurrenceRule(DAILY_RULE)
+                .difficultyLevel(difficultyLevel)
+                .kind(kind)
+                .nextCheckinDue(tomorrow())
+                .build();
+    }
+
+    private ActionKind parseActionKind(String kindStr) {
+        try {
+            return ActionKind.valueOf(kindStr);
+        } catch (IllegalArgumentException e) {
+            log.warn("kind 파싱 실패, 기본값 EXECUTION 사용: {}", kindStr);
+            return ActionKind.EXECUTION;
+        }
+    }
+
+    private String parseVerificationMethod(String method, ActionKind kind) {
+        if (method != null && !method.isBlank()) {
+            return method;
+        }
+        return defaultVerificationMethod(kind);
+    }
+
+    private String defaultVerificationMethod(ActionKind kind) {
+        return kind == ActionKind.MEASUREMENT
+                ? DEFAULT_MEASUREMENT_VERIFICATION
+                : DEFAULT_EXECUTION_VERIFICATION;
+    }
+
+    private List<Action> createFallbackActions(Goal goal) {
+        List<Action> actions = new ArrayList<>();
+        actions.add(actionRepository.save(buildDefaultExecutionAction(goal)));
+        actions.add(actionRepository.save(buildDefaultMeasurementAction(goal)));
+        return actions;
+    }
+
+    private Action buildDefaultExecutionAction(Goal goal) {
+        return Action.builder()
+                .goal(goal)
+                .user(goal.getUser())
+                .title(goal.getTitle() + " 실천하기")
+                .description("목표 달성을 위한 오늘의 행동")
+                .verificationGuide("완료 후 체크인 버튼을 눌러주세요")
+                .verificationMethod(DEFAULT_EXECUTION_VERIFICATION)
+                .recurrenceRule(DAILY_RULE)
+                .difficultyLevel(2)
+                .kind(ActionKind.EXECUTION)
+                .nextCheckinDue(tomorrow())
+                .build();
+    }
+
+    private Action buildDefaultMeasurementAction(Goal goal) {
+        return Action.builder()
+                .goal(goal)
+                .user(goal.getUser())
+                .title("오늘 결과 기록하기")
+                .description("목표 진척을 확인할 수 있는 수치나 상태를 기록해보세요")
+                .verificationGuide("수치 또는 상태를 입력해 주세요")
+                .verificationMethod(DEFAULT_MEASUREMENT_VERIFICATION)
+                .recurrenceRule(DAILY_RULE)
+                .difficultyLevel(1)
+                .kind(ActionKind.MEASUREMENT)
+                .nextCheckinDue(tomorrow())
+                .build();
+    }
+
+    private LocalDateTime tomorrow() {
+        return LocalDateTime.now()
+                .plusDays(1)
+                .withHour(23)
+                .withMinute(59)
+                .withSecond(0);
+    }
 }
