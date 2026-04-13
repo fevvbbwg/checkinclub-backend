@@ -161,6 +161,9 @@ public class User extends BaseEntity {
     @Builder.Default
     private Integer energy = 100;
 
+    @Column(nullable = false, length = 20)
+    private String phone;
+
 
     // Streak 관리
     @Column(name = "current_streak", nullable = false)
