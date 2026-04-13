@@ -1,5 +1,6 @@
 package com.checkinclub.checkinclub_back.domain.social.feed.dto.response;
 
+import com.checkinclub.checkinclub_back.domain.personal.checkin.enums.CheckInStatus;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -22,7 +23,7 @@ public class CheckInFeedResponse {
     private String note;
     private String proofImageUrl;
     private String aiFeedback;
-    private String status;
+    private CheckInStatus status;
     private Long distanceEarned;
     private LocalDate checkinDate;
 }

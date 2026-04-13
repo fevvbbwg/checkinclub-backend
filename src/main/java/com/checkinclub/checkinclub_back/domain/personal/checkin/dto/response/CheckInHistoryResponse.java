@@ -1,6 +1,7 @@
 package com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response;
 
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckIn;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.enums.CheckInStatus;
 import lombok.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -16,7 +17,7 @@ public class CheckInHistoryResponse {
     private String note;
     private String proofImageUrl;
     private String aiFeedback;
-    private String status;
+    private CheckInStatus status;
     private BigDecimal valueReported;
     private Long distanceEarned;
 
