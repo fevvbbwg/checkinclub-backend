@@ -1,4 +1,4 @@
-package com.checkinclub.checkinclub_back.controller;
+package com.checkinclub.checkinclub_back.api;
 
 import com.checkinclub.checkinclub_back.domain.social.service.SocialService;
 import com.checkinclub.checkinclub_back.dto.request.SocialRequest;
