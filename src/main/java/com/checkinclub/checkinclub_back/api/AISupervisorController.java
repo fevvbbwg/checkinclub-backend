@@ -49,4 +49,18 @@ public class AISupervisorController {
                 ApiResponse.success(null, "추천을 거절했어요. 계속 화이팅!")
         );
     }
+
+    @PostMapping("/recommendations")
+    public ResponseEntity<ApiResponse<List<AIRecommendationResponse>>> createRecommendations(
+            @RequestBody com.checkinclub.checkinclub_back.domain.personal.aisupervisor.dto.request.AIRecommendationRequest request
+    ) {
+        Long userId = SecurityUtil.getCurrentUserId();
+
+        List<AIRecommendationResponse> recommendations =
+                recommendationService.createRecommendations(userId, request);
+
+        return ResponseEntity.ok(
+                ApiResponse.success(recommendations, "AI 재설계 추천을 생성했어요!")
+        );
+    }
 }
