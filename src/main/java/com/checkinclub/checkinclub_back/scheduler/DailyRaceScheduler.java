@@ -1,13 +1,17 @@
 package com.checkinclub.checkinclub_back.scheduler;
 
 import com.checkinclub.checkinclub_back.domain.personal.action.entity.Action;
+import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionStatus;
 import com.checkinclub.checkinclub_back.domain.personal.action.repository.ActionRepository;
 import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.entity.DelayedRaceTask;
 import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.enums.TaskStatus;
 import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.enums.TaskType;
 import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.repository.DelayedRaceTaskRepository;
 import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.service.AIInterventionService;
-import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.CheckInRepository;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.DailyCheckinTask;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.enums.ActionTaskStatusType;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.DailyCheckinTaskRepository;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.service.DailyCheckinTaskService;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +20,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionStatus;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -30,52 +33,75 @@ public class DailyRaceScheduler {
 
     private final UserRepository userRepository;
     private final ActionRepository actionRepository;
-    private final CheckInRepository checkInRepository;
+    private final DailyCheckinTaskRepository dailyCheckinTaskRepository;
     private final DelayedRaceTaskRepository delayedRaceTaskRepository;
     private final AIInterventionService aiInterventionService;
+    private final DailyCheckinTaskService dailyCheckinTaskService;
 
-    // 매일 자정 00:00 — 데일리 정산
-//    @Scheduled(cron = "0 0 0 * * ?", zone = "Asia/Seoul")
-    @Scheduled(cron = "*  1 * * * ?", zone = "Asia/Seoul")
+    /**
+     * 00:01
+     * 어제까지 완료 안 된 task를 MISSED 처리
+     */
+    @Scheduled(cron = "0 1 0 * * ?", zone = "Asia/Seoul")
+    @Transactional
+    public void markYesterdayMissedTasks() {
+        log.info("[MISSED 처리] 시작 - {}", LocalDate.now());
+        dailyCheckinTaskService.markMissedTasksOfYesterday();
+        log.info("[MISSED 처리] 완료");
+    }
+
+    /**
+     * 00:03
+     * 어제 task 기준으로 액션/유저 정산
+     */
+    @Scheduled(cron = "0 3 0 * * ?", zone = "Asia/Seoul")
     @Transactional
     public void dailySettlement() {
-        log.info("-------------------[자정 정산] 시작 - {}----------------------", LocalDate.now());
-
         LocalDate yesterday = LocalDate.now().minusDays(1);
+        log.info("[자정 정산] 시작 - settlementDate={}", yesterday);
+
         List<User> allUsers = userRepository.findAll();
 
-        int failCount = 0;
-        int successCount = 0;
+        int actionSuccessCount = 0;
+        int actionFailCount = 0;
         int recoveryCount = 0;
         int redesignCount = 0;
 
         for (User user : allUsers) {
-            List<Action> activeActions = actionRepository
-                    .findByUserIdAndStatus(user.getId(), ActionStatus.ACTIVE);
+            List<Action> activeActions = actionRepository.findByUserIdAndStatus(user.getId(), ActionStatus.ACTIVE);
 
-            if (activeActions.isEmpty()) continue;
+            if (activeActions.isEmpty()) {
+                continue;
+            }
 
-            boolean userDidAnyCheckIn = false;
+            boolean userCompletedAnyTask = false;
 
             for (Action action : activeActions) {
+                DailyCheckinTask yesterdayTask = dailyCheckinTaskRepository
+                        .findByActionIdAndUserIdAndTaskDate(action.getId(), user.getId(), yesterday)
+                        .orElse(null);
 
-                boolean actionCheckedIn = checkInRepository
-                        .findByActionIdAndCheckinDate(action.getId(), yesterday)
-                        .isPresent();
+                if (yesterdayTask == null) {
+                    log.debug("어제 task 없음: userId={}, actionId={}, date={}",
+                            user.getId(), action.getId(), yesterday);
+                    continue;
+                }
 
-                if (actionCheckedIn) {
+                if (yesterdayTask.getStatus() == ActionTaskStatusType.COMPLETED) {
                     action.successAction();
                     actionRepository.save(action);
-                    userDidAnyCheckIn = true;
-                    successCount++;
-                    log.info("------------------액션 성공: {} - {}---------------------", user.getUsername(), action.getTitle());
 
-                } else {
+                    userCompletedAnyTask = true;
+                    actionSuccessCount++;
+
+                    log.info("액션 성공: {} - {}", user.getUsername(), action.getTitle());
+                } else if (yesterdayTask.getStatus() == ActionTaskStatusType.MISSED) {
                     action.failAction();
                     actionRepository.save(action);
-                    failCount++;
 
-                    log.info("---------------액션 실패: {} - {} (연속실패 {}회)------------",
+                    actionFailCount++;
+
+                    log.info("액션 실패: {} - {} (연속실패 {}회)",
                             user.getUsername(),
                             action.getTitle(),
                             action.getConsecutiveFailures()
@@ -83,7 +109,7 @@ public class DailyRaceScheduler {
 
                     if (action.needsRedesign()) {
                         redesignCount++;
-                        log.info("--------------------재설계 대상: {} - {} ({}회 연속 실패)-----------",
+                        log.info("재설계 대상 감지: {} - {} ({}회 연속 실패)",
                                 user.getUsername(),
                                 action.getTitle(),
                                 action.getConsecutiveFailures()
@@ -92,7 +118,7 @@ public class DailyRaceScheduler {
                 }
             }
 
-            if (!userDidAnyCheckIn) {
+            if (!userCompletedAnyTask) {
                 user.failRace();
                 userRepository.save(user);
 
@@ -103,68 +129,92 @@ public class DailyRaceScheduler {
             }
         }
 
-        log.info("----------------[자정 정산] 완료 — 성공: {}개, 실패: {}개, 재설계대상: {}개, 복귀예약: {}명-------------",
-                successCount, failCount, redesignCount, recoveryCount);
+        log.info("[자정 정산] 완료 — 액션성공: {}, 액션실패: {}, 재설계대상: {}, 복귀예약: {}",
+                actionSuccessCount, actionFailCount, redesignCount, recoveryCount);
     }
 
- //@Scheduled(cron = "30 * * * * ?", zone = "Asia/Seoul") // 테스트용
-@Scheduled(cron = "0 2 0 * * ?", zone = "Asia/Seoul")
-public void aiInterventionScan() {
-        log.info(" [AI 감독관] 자동 스캔 시작");
+    /**
+     * 00:05
+     * 오늘 task 생성
+     */
+    @Scheduled(cron = "0 5 0 * * ?", zone = "Asia/Seoul")
+    @Transactional
+    public void generateTodayTasks() {
+        log.info("[오늘 task 생성] 시작 - {}", LocalDate.now());
+        dailyCheckinTaskService.createTodayTasksForAllUsers();
+        log.info("[오늘 task 생성] 완료");
+    }
+
+    /**
+     * 00:10
+     * AI 감독관 자동 스캔
+     */
+    @Scheduled(cron = "0 10 0 * * ?", zone = "Asia/Seoul")
+    public void aiInterventionScan() {
+        log.info("[AI 감독관] 자동 스캔 시작");
         aiInterventionService.scanAndIntervene();
     }
 
-// 매일 08:00 — 모닝 브리핑
-@Scheduled(cron = "0 0 8 * * ?", zone = "Asia/Seoul")
-@Transactional(readOnly = true)
-public void morningBriefing() {
-    log.info("----------------------[모닝 브리핑] 시작 - {}-----------------", LocalDate.now());
+    /**
+     * 08:00
+     * 모닝 브리핑
+     */
+    @Scheduled(cron = "0 0 8 * * ?", zone = "Asia/Seoul")
+    @Transactional(readOnly = true)
+    public void morningBriefing() {
+        log.info("[모닝 브리핑] 시작 - {}", LocalDate.now());
 
-    List<User> allUsers = userRepository.findAll();
+        List<User> allUsers = userRepository.findAll();
+        int briefingCount = 0;
 
-    int briefingCount = 0;
-    for (User user : allUsers) {
-        List<Action> activeActions = actionRepository
-                .findByUserIdAndStatus(user.getId(), ACTIVE);
+        for (User user : allUsers) {
+            List<Action> activeActions = actionRepository.findByUserIdAndStatus(user.getId(), ACTIVE);
 
-        if (activeActions.isEmpty()) continue;
+            if (activeActions.isEmpty()) {
+                continue;
+            }
 
-        //  실제 푸시 알림으로 교체 예졍
-        log.info("----------------모닝 브리핑 → {} | 오늘 액션 {}개 | 🔥 {}일 연속----------------",
-                user.getUsername(),
-                activeActions.size(),
-                user.getCurrentStreak()
-        );
-        briefingCount++;
+            int todayTaskCount = dailyCheckinTaskRepository
+                    .findByUserIdAndTaskDateOrderByCreatedAtAsc(user.getId(), LocalDate.now())
+                    .size();
+
+            log.info("모닝 브리핑 → {} | 오늘 task {}개 | 🔥 {}일 연속",
+                    user.getUsername(),
+                    todayTaskCount,
+                    user.getCurrentStreak()
+            );
+            briefingCount++;
+        }
+
+        log.info("[모닝 브리핑] 완료 — {}명에게 발송", briefingCount);
     }
 
-    log.info("----------------------- [모닝 브리핑] 완료 — {}명에게 발송-------------------", briefingCount);
-}
-
-
-    // 매일 22:00 — 피트인 경고
+    /**
+     * 22:00
+     * 아직 오늘 task를 하나도 완료하지 않은 사용자에게 경고
+     */
     @Scheduled(cron = "0 0 22 * * ?", zone = "Asia/Seoul")
     @Transactional(readOnly = true)
     public void pitStopWarning() {
-        log.info("---------------------[피트인 경고] 시작 - {}-------------------", LocalDate.now());
+        log.info("[피트인 경고] 시작 - {}", LocalDate.now());
 
         LocalDate today = LocalDate.now();
         List<User> allUsers = userRepository.findAll();
-
         int warningCount = 0;
+
         for (User user : allUsers) {
-            List<Action> activeActions = actionRepository
-                    .findByUserIdAndStatus(user.getId(), ACTIVE);
+            List<DailyCheckinTask> todayTasks =
+                    dailyCheckinTaskRepository.findByUserIdAndTaskDateOrderByCreatedAtAsc(user.getId(), today);
 
-            if (activeActions.isEmpty()) continue;
+            if (todayTasks.isEmpty()) {
+                continue;
+            }
 
-            boolean didCheckIn = !checkInRepository
-                    .findByUserIdAndCheckinDate(user.getId(), today)
-                    .isEmpty();
+            boolean completedAny = todayTasks.stream()
+                    .anyMatch(task -> task.getStatus() == ActionTaskStatusType.COMPLETED);
 
-            if (!didCheckIn) {
-                // 나중에  실제 푸시 알림으로 교체 예정!!!
-                log.info("-----------------------피트인 경고 → {} | 마감 2시간 전! 에너지 {}--------------------",
+            if (!completedAny) {
+                log.info("피트인 경고 → {} | 오늘 아직 체크인 없음 | 에너지 {}",
                         user.getUsername(),
                         user.getEnergy()
                 );
@@ -172,29 +222,32 @@ public void morningBriefing() {
             }
         }
 
-        log.info("--------------------[피트인 경고] 완료 — {}명에게 발송----------------------", warningCount);
+        log.info("[피트인 경고] 완료 — {}명에게 발송", warningCount);
     }
 
-    // 매 1분 — 예약된 지연 작업 실행
+    /**
+     * 매 1분
+     * 예약된 지연 작업 실행
+     */
     @Scheduled(cron = "0 * * * * ?", zone = "Asia/Seoul")
     @Transactional
     public void processDelayedTasks() {
         List<DelayedRaceTask> dueTasks = delayedRaceTaskRepository
-                .findByStatusAndScheduledAtBefore(
-                        TaskStatus.SCHEDULED,
-                        LocalDateTime.now()
-                );
+                .findByStatusAndScheduledAtBefore(TaskStatus.SCHEDULED, LocalDateTime.now());
 
-        if (dueTasks.isEmpty()) return;
+        if (dueTasks.isEmpty()) {
+            return;
+        }
 
-        log.info("----------------------[지연 작업] {}개 실행 시작-----------------------", dueTasks.size());
+        log.info("[지연 작업] {}개 실행 시작", dueTasks.size());
 
         for (DelayedRaceTask task : dueTasks) {
             try {
                 executeTask(task);
                 task.setStatus(TaskStatus.EXECUTED);
                 task.setExecutedAt(LocalDateTime.now());
-                log.info("----------------------지연 작업 완료: {} → {}----------------------",
+
+                log.info("지연 작업 완료: {} → {}",
                         task.getTaskType(), task.getUser().getUsername());
             } catch (Exception e) {
                 task.setRetryCount(task.getRetryCount() + 1);
@@ -202,23 +255,25 @@ public void morningBriefing() {
 
                 if (!task.canRetry()) {
                     task.setStatus(TaskStatus.FAILED);
-                    log.error("---------------지연 작업 최종 실패: {} → {}-----------------",
+                    log.error("지연 작업 최종 실패: {} → {}",
                             task.getTaskType(), task.getUser().getUsername());
                 } else {
                     task.setScheduledAt(LocalDateTime.now().plusMinutes(5));
-                    log.warn("-------------------지연 작업 재시도 예약: {} ({}/{}회)-------------------",
+                    log.warn("지연 작업 재시도 예약: {} ({}/{}회)",
                             task.getTaskType(),
                             task.getRetryCount(),
                             task.getMaxRetries());
                 }
             }
+
             delayedRaceTaskRepository.save(task);
         }
     }
 
-    // 복귀 모드 예약 (5일 잠수 → 3일 후 실행)
+    /**
+     * 복귀 모드 예약
+     */
     private void scheduleRecoveryMode(User user) {
-
         boolean alreadyScheduled = delayedRaceTaskRepository
                 .existsByUserIdAndTaskTypeAndStatus(
                         user.getId(),
@@ -226,7 +281,9 @@ public void morningBriefing() {
                         TaskStatus.SCHEDULED
                 );
 
-        if (alreadyScheduled) return;
+        if (alreadyScheduled) {
+            return;
+        }
 
         DelayedRaceTask task = DelayedRaceTask.builder()
                 .user(user)
@@ -235,9 +292,8 @@ public void morningBriefing() {
                 .build();
 
         delayedRaceTaskRepository.save(task);
-        log.info("-----------------복귀 모드 예약: {} → 3일 후 실행-----------------", user.getUsername());
+        log.info("복귀 모드 예약: {} → 3일 후 실행", user.getUsername());
     }
-
 
     private void executeTask(DelayedRaceTask task) {
         switch (task.getTaskType()) {
@@ -246,25 +302,15 @@ public void morningBriefing() {
         }
     }
 
-
     private void executeRecoveryMode(DelayedRaceTask task) {
         User user = task.getUser();
         user.setRecoveryMode(true);
         userRepository.save(user);
 
-        // 나중에  푸시 알림 추가 예정ㅇ
-        log.info("----------------복귀 모드 활성화: {} | 차고에 먼지가 쌓였어요 헝헝...----------------",
-                user.getUsername());
+        log.info("복귀 모드 활성화: {} | 차고에 먼지가 쌓였어요...", user.getUsername());
     }
 
-    // AI 추천 승인 리마인더
     private void executeApprovalReminder(DelayedRaceTask task) {
-        log.info("-------------승인 리마인더: {}--------------", task.getUser().getUsername());
+        log.info("승인 리마인더: {}", task.getUser().getUsername());
     }
-
-
-
-
-
-
 }
