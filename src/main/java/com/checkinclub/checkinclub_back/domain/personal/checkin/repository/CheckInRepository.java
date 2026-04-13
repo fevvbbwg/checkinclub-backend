@@ -1,6 +1,8 @@
 package com.checkinclub.checkinclub_back.domain.personal.checkin.repository;
 
+import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionKind;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckIn;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.enums.CheckInStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDate;
@@ -9,9 +11,13 @@ import java.util.Optional;
 
 public interface CheckInRepository extends JpaRepository<CheckIn, Long> {
 
-    Optional<CheckIn> findByActionIdAndCheckinDate(Long actionId , LocalDate date);
+    Optional<CheckIn> findByTaskId(Long taskId);
 
-    List<CheckIn> findByUserIdAndCheckinDate(Long userId , LocalDate date);
+    boolean existsByTaskId(Long taskId);
+
+    Optional<CheckIn> findByActionIdAndUserIdAndCheckinDate(Long actionId, Long userId, LocalDate date);
+
+    List<CheckIn> findByUserIdAndCheckinDate(Long userId, LocalDate date);
 
     List<CheckIn> findByActionId(Long actionId);
 
@@ -27,7 +33,17 @@ public interface CheckInRepository extends JpaRepository<CheckIn, Long> {
 
     long countByUserId(Long userId);
 
-    long countByUserIdAndStatus(Long userId, String status);
+    long countByUserIdAndStatus(Long userId, CheckInStatus status);
 
     long countByUserIdAndIsLate(Long userId, boolean isLate);
+    List<CheckIn> findByUserIdOrderByCreatedAtDesc(Long userId);
+    List<CheckIn> findByUserIdAndAction_Goal_IdOrderByCreatedAtDesc(Long userId, Long goalId);
+    List<CheckIn> findTop10ByUserIdAndAction_Goal_IdOrderByCreatedAtDesc(Long userId, Long goalId);
+    List<CheckIn> findByUserIdAndAction_KindOrderByCreatedAtDesc(Long userId, ActionKind kind);
+
+    List<CheckIn> findByUserIdAndAction_Goal_IdAndAction_KindOrderByCreatedAtDesc(
+            Long userId,
+            Long goalId,
+            com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionKind kind
+    );
 }
