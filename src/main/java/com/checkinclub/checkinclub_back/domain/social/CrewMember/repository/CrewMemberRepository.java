@@ -4,6 +4,7 @@ import com.checkinclub.checkinclub_back.domain.social.CrewMember.entity.CrewMemb
 import com.checkinclub.checkinclub_back.domain.social.CrewMember.enums.MemberRole;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface CrewMemberRepository extends JpaRepository<CrewMember, Long> {
@@ -13,4 +14,6 @@ public interface CrewMemberRepository extends JpaRepository<CrewMember, Long> {
     Optional<CrewMember> findByWorkspaceIdAndUserId(Long workspaceId, Long userId);
 
     long countByWorkspaceIdAndRole(Long workspaceId, MemberRole role);
+
+    List<CrewMember> findByUserIdOrderByJoinedAtDesc(Long userId);
 }
