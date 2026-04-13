@@ -3,6 +3,7 @@ package com.checkinclub.checkinclub_back.domain.personal.aisupervisor.service;
 import com.checkinclub.checkinclub_back.domain.personal.action.entity.Action;
 import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionStatus;
 import com.checkinclub.checkinclub_back.domain.personal.action.repository.ActionRepository;
+import com.checkinclub.checkinclub_back.domain.personal.aiDesign.service.AIDesignHistoryService;
 import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.entity.AIIntervention;
 import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.entity.AIRecommendation;
 import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.enums.InterventionType;
@@ -24,7 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import static com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionStatus.ACTIVE;
 import static com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus.GOAL_ACTIVE;
@@ -41,6 +44,7 @@ public class AIInterventionService {
     private final AIInterventionRepository interventionRepository;
     private final AIRecommendationRepository recommendationRepository;
     private final OllamaAIService ollamaAIService;
+    private final AIDesignHistoryService aiDesignHistoryService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Async("aiAnalysisExecutor")
@@ -78,23 +82,33 @@ public class AIInterventionService {
                 .existsByOriginalActionIdAndStatus(action.getId(), "PENDING");
 
         if (alreadyPending) {
-            log.info("-------------------이미 대기 중인 재설계 있음 스킵: {}-------------------", action.getTitle());
+            log.info("이미 대기 중인 재설계 있음 스킵: {}", action.getTitle());
             return;
         }
 
-        log.info("-------------------액션 재설계 시작: {} → {} ({}회 연속 실패)-------------------",
+        log.info("액션 재설계 시작: {} → {} ({}회 연속 실패)",
                 user.getUsername(), action.getTitle(), action.getConsecutiveFailures());
+
+        String previousDesignSummary = aiDesignHistoryService
+                .getPreviousDesignSummary(goal.getId());
+
+        String contextSummary = aiDesignHistoryService
+                .getUserContextSummary(user.getId());
 
         String aiResponse = ollamaAIService.analyzeAndRedesignActions(
                 user.getUsername(),
                 action.getConsecutiveFailures(),
                 List.of(goal.getTitle()),
                 List.of(action.getTitle()),
-                user.getEnergy()
+                user.getEnergy(),
+                contextSummary,
+                previousDesignSummary
         );
 
         saveRedesign(user, goal, action, aiResponse);
     }
+
+
 
     private void saveRedesign(User user, Goal goal, Action action, String aiResponse) {
         try {
@@ -139,14 +153,28 @@ public class AIInterventionService {
             intervention.setRecommendationsCount(savedCount);
             interventionRepository.save(intervention);
 
+            Map<String, Object> aiOutputMap = new HashMap<>();
+            aiOutputMap.put("analysisContent", root.path("analysisContent").asText());
+            aiOutputMap.put("redesignedActions", objectMapper.convertValue(
+                    redesigns, List.class));
+
+            aiDesignHistoryService.saveHistory(
+                    user,
+                    goal,
+                    "REDESIGN",
+                    aiOutputMap,
+                    action.getConsecutiveFailures() + "회 연속 실패 → 재설계",
+                    action.getTitle() + " 연속 실패"
+            );
+
             user.setLastAiInterventionAt(LocalDateTime.now());
             userRepository.save(user);
 
-            log.info("-------------------액션 재설계 저장: {} → {} ({}개)-------------------",
+            log.info("액션 재설계 저장: {} → {} ({}개)",
                     user.getUsername(), action.getTitle(), savedCount);
 
         } catch (Exception e) {
-            log.error("-------------------재설계 저장 실패: {}-------------------", e.getMessage());
+            log.error("재설계 저장 실패: {}", e.getMessage());
             throw new RuntimeException("재설계 저장 실패: " + e.getMessage());
         }
     }
