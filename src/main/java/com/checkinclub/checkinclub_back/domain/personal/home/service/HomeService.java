@@ -1,19 +1,19 @@
 package com.checkinclub.checkinclub_back.domain.personal.home.service;
 
-import com.checkinclub.checkinclub_back.domain.personal.action.dto.TodayActionDto;
-import com.checkinclub.checkinclub_back.domain.personal.action.entity.Action;
-import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionStatus;
-import com.checkinclub.checkinclub_back.domain.personal.action.repository.ActionRepository;
-import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckIn;
-import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.CheckInRepository;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.TodayTaskDto;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.DailyCheckinTaskResponse;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.DailyCheckinTask;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.enums.ActionTaskStatusType;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.DailyCheckinTaskRepository;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.service.DailyCheckinTaskService;
 import com.checkinclub.checkinclub_back.domain.personal.goal.dto.response.GoalResponse;
 import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus;
 import com.checkinclub.checkinclub_back.domain.personal.goal.repository.GoalRepository;
 import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalService;
+import com.checkinclub.checkinclub_back.domain.personal.home.dto.HomeResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
-import com.checkinclub.checkinclub_back.domain.personal.home.dto.HomeResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -21,8 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -31,50 +29,36 @@ public class HomeService {
 
     private final UserRepository userRepository;
     private final GoalRepository goalRepository;
-    private final ActionRepository actionRepository;
-    private final CheckInRepository checkInRepository;
     private final GoalService goalService;
+    private final DailyCheckinTaskService dailyCheckinTaskService;
+    private final DailyCheckinTaskRepository dailyCheckinTaskRepository;
 
-    @Transactional(readOnly = true)
+    @Transactional
     public HomeResponse getDashboard(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없어요"));
 
-        List<Goal> activeGoals =
-                goalRepository.findByUserIdAndStatus(userId, GoalStatus.GOAL_ACTIVE);
+        dailyCheckinTaskService.createTodayTasksForUser(userId);
 
-        List<Action> activeActions =
-                actionRepository.findByUserIdAndStatus(userId, ActionStatus.ACTIVE);
+        List<Goal> activeGoals = goalRepository.findByUserIdAndStatus(userId, GoalStatus.GOAL_ACTIVE);
 
-        List<CheckIn> todayCheckIns =
-                checkInRepository.findByUserIdAndCheckinDate(userId, LocalDate.now());
+        List<DailyCheckinTask> todayTasks = dailyCheckinTaskRepository
+                .findByUserIdAndTaskDateOrderByCreatedAtAsc(userId, LocalDate.now());
 
-        Set<Long> doneIds = todayCheckIns.stream()
-                .map(c -> c.getAction().getId())
-                .collect(Collectors.toSet());
+        List<TodayTaskDto> todayTaskDtos = todayTasks.stream()
+                .map(TodayTaskDto::from)
+                .toList();
 
-        List<TodayActionDto> todayActions = activeActions.stream()
-                .map(action -> TodayActionDto.builder()
-                        .actionId(action.getId())
-                        .goalId(action.getGoal().getId())
-                        .goalTitle(action.getGoal().getTitle())
-                        .actionTitle(action.getTitle())
-                        .verificationGuide(action.getVerificationGuide())
-                        .currentStreak(action.getCurrentStreak())
-                        .isDoneToday(doneIds.contains(action.getId()))
-                        .difficultyLevel(action.getDifficultyLevel())
-                        .build())
-                .collect(Collectors.toList());
-
-        long completedCount = todayActions.stream()
-                .filter(TodayActionDto::getIsDoneToday).count();
+        int completedCount = (int) todayTasks.stream()
+                .filter(task -> task.getStatus() == ActionTaskStatusType.COMPLETED)
+                .count();
 
         List<GoalResponse> goalResponses = activeGoals.stream()
                 .map(goalService::toGoalResponse)
-                .collect(Collectors.toList());
+                .toList();
 
         return HomeResponse.builder()
-                .userId(userId)
+                .userId(user.getId())
                 .username(user.getUsername())
                 .nickname(user.getNickname())
                 .vehicleName(user.getVehicleName())
@@ -83,9 +67,9 @@ public class HomeService {
                 .currentStreak(user.getCurrentStreak())
                 .energy(user.getEnergy())
                 .activeGoals(goalResponses)
-                .todayActions(todayActions)
-                .todayCompletedCount((int) completedCount)
-                .todayTotalCount(todayActions.size())
+                .todayTasks(todayTaskDtos)
+                .todayCompletedCount(completedCount)
+                .todayTotalCount(todayTaskDtos.size())
                 .build();
     }
 }
