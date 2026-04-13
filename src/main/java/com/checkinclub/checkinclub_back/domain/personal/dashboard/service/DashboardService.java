@@ -2,6 +2,7 @@ package com.checkinclub.checkinclub_back.domain.personal.dashboard.service;
 
 import com.checkinclub.checkinclub_back.domain.personal.action.entity.Action;
 import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionStatus;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.enums.CheckInStatus;
 import com.checkinclub.checkinclub_back.domain.personal.action.repository.ActionRepository;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckIn;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.CheckInRepository;
@@ -60,10 +61,9 @@ public class DashboardService {
         List<CheckIn> monthCheckins = checkInRepository
                 .findByUserIdAndCheckinDateBetween(userId, monthStart, today);
 
+
         long totalCheckins = checkInRepository.countByUserId(userId);
-
-
-        long successCount = checkInRepository.countByUserIdAndStatus(userId, "SUCCESS");
+        long successCount = checkInRepository.countByUserIdAndStatus(userId, CheckInStatus.VERIFIED);
         long failCount = totalCheckins - successCount;
         long lateCount = checkInRepository.countByUserIdAndIsLate(userId, true);
 
