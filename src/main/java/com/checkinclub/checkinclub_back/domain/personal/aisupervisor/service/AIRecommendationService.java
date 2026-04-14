@@ -19,6 +19,7 @@ import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
 import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nimbusds.openid.connect.sdk.assurance.evidences.VerificationMethod;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -59,73 +60,91 @@ public class AIRecommendationService {
     //추천 승인 → 기존 목표 유지 + 액션 재설계
     @Transactional
     public GoalResponse approveRecommendation(Long recommendationId, Long userId) {
+
         AIRecommendation recommendation = findAndValidate(recommendationId, userId);
 
         if (!"PENDING".equals(recommendation.getStatus())) {
             throw new RuntimeException("이미 처리된 추천이에요");
         }
 
-        Goal goal = goalRepository.findById(recommendation.getOriginalGoalId())
+        Long originalGoalId = recommendation.getOriginalGoalId();
+        Long originalActionId = recommendation.getOriginalActionId();
+
+        Goal goal = goalRepository.findById(originalGoalId)
                 .orElseThrow(() -> new RuntimeException("목표를 찾을 수 없어요"));
 
         Action originalAction = null;
-        if (recommendation.getOriginalActionId() != null) {
-            originalAction = actionRepository.findById(recommendation.getOriginalActionId())
+        if (originalActionId != null) {
+            originalAction = actionRepository.findById(originalActionId)
                     .orElseThrow(() -> new RuntimeException("기존 액션을 찾을 수 없어요"));
         }
-        if (originalAction != null) {
-            originalAction.setStatus(ActionStatus.REPLACED);
+
+        ActionKind recommendedKind = resolveRecommendedKind(recommendation, originalAction);
+
+        if (originalAction != null && originalAction.getStatus() == ActionStatus.ACTIVE) {
+            originalAction.setStatus(ActionStatus.PAUSED);
             actionRepository.save(originalAction);
+            log.info("기존 액션 PAUSED 처리 완료 | actionId={} | title={}",
+                    originalAction.getId(), originalAction.getTitle());
         }
 
-        if (resolveActionKind(originalAction) == ActionKind.MEASUREMENT) {
-            boolean alreadyExists = actionRepository.existsByGoalIdAndUserIdAndKindAndStatus(
+        if (recommendedKind == ActionKind.MEASUREMENT) {
+            Long excludedActionId = originalAction != null ? originalAction.getId() : -1L;
+
+            actionRepository.findFirstByGoalIdAndUserIdAndKindAndStatusAndIdNot(
                     goal.getId(),
                     goal.getUser().getId(),
                     ActionKind.MEASUREMENT,
-                    ActionStatus.ACTIVE
-            );
+                    ActionStatus.ACTIVE,
+                    excludedActionId
+            ).ifPresent(existingMeasurement -> {
+                existingMeasurement.setStatus(ActionStatus.PAUSED);
+                actionRepository.save(existingMeasurement);
 
-            if (alreadyExists) {
-                throw new RuntimeException("이미 활성화된 측정형 액션이 있어요");
-            }
+                log.info("기존 활성 측정형 액션 PAUSED 처리 | actionId={} | title={}",
+                        existingMeasurement.getId(), existingMeasurement.getTitle());
+            });
         }
 
-        if (originalAction != null) {
-            originalAction.setStatus(ActionStatus.REPLACED);
-            actionRepository.save(originalAction);
-        }
-
-        Action newAction = Action.builder()
-                .goal(goal)
-                .user(goal.getUser())
-                .title(recommendation.getRecommendedTitle())
-                .description(recommendation.getRecommendedDescription())
-                .verificationGuide(buildVerificationGuide(goal, originalAction))
-                .recurrenceRule(
-                        recommendation.getRecommendedRecurrenceRule() != null
-                                ? recommendation.getRecommendedRecurrenceRule()
-                                : "DAILY"
-                )
-                .difficultyLevel(resolveDifficultyLevel(originalAction))
-                .kind(resolveActionKind(originalAction))
-                .status(ActionStatus.ACTIVE)
-                .nextCheckinDue(LocalDateTime.now().plusDays(1).withHour(23).withMinute(59).withSecond(0))
-                .build();
+        // 새 액션 생성
+        Action newAction = actionRepository.save(
+                Action.builder()
+                        .goal(goal)
+                        .user(goal.getUser())
+                        .title(recommendation.getRecommendedTitle())
+                        .description(recommendation.getRecommendedDescription())
+                        .verificationGuide(
+                                recommendedKind == ActionKind.MEASUREMENT
+                                        ? "수치를 입력해 체크인하세요"
+                                        : "완료 후 체크인하세요"
+                        )
+                        .verificationMethod(resolveVerificationMethod(recommendedKind))
+                        .kind(recommendedKind)
+                        .status(ActionStatus.ACTIVE)
+                        .replacedActionId(originalAction != null ? originalAction.getId() : null)
+                        .recurrenceRule(
+                                recommendation.getRecommendedRecurrenceRule() != null
+                                        ? recommendation.getRecommendedRecurrenceRule()
+                                        : "DAILY"
+                        )
+                        .difficultyLevel(2)
+                        .nextCheckinDue(
+                                LocalDateTime.now().plusDays(1).withHour(23).withMinute(59).withSecond(0).withNano(0)
+                        )
+                        .build()
+        );
 
         actionRepository.save(newAction);
 
         recommendation.setStatus("APPROVED");
         recommendation.setCreatedGoalId(goal.getId());
+        recommendation.setCreatedActionId(newAction.getId());
         recommendationRepository.save(recommendation);
 
         updateInterventionResponse(recommendation, "ACCEPTED");
 
-        log.info("AI 추천 승인 완료: userId={}, recommendationId={}, oldActionId={}, newActionId={}",
-                userId,
-                recommendationId,
-                originalAction != null ? originalAction.getId() : null,
-                newAction.getId());
+        log.info("AI 추천 승인 완료 | userId={} | recommendationId={} | newActionId={} | kind={}",
+                userId, recommendation.getId(), newAction.getId(), recommendedKind);
 
         return goalService.toGoalResponse(goal);
     }
@@ -296,5 +315,33 @@ public class AIRecommendationService {
             return originalAction.getKind();
         }
         return ActionKind.EXECUTION;
+    }
+    private ActionKind resolveRecommendedKind(AIRecommendation recommendation, Action originalAction) {
+        String title = recommendation.getRecommendedTitle() != null
+                ? recommendation.getRecommendedTitle().toLowerCase()
+                : "";
+
+        String description = recommendation.getRecommendedDescription() != null
+                ? recommendation.getRecommendedDescription().toLowerCase()
+                : "";
+
+        String combined = title + " " + description;
+
+        if (combined.contains("기록") || combined.contains("측정") || combined.contains("수치") || combined.contains("체중") || combined.contains("거리")) {
+            return ActionKind.MEASUREMENT;
+        }
+
+        if (originalAction != null && originalAction.getKind() != null) {
+            return originalAction.getKind();
+        }
+
+        return ActionKind.EXECUTION;
+    }
+
+    private String resolveVerificationMethod(ActionKind kind) {
+        if (kind == ActionKind.MEASUREMENT) {
+            return "NUMERIC_ONLY";
+        }
+        return "CHECK_ONLY";
     }
 }

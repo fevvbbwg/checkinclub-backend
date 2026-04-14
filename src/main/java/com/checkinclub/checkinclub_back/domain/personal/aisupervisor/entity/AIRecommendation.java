@@ -43,6 +43,9 @@ public class AIRecommendation extends BaseEntity {
     @Column(name = "ai_reasoning", columnDefinition = "TEXT")
     private String aiReasoning;
 
+    @Column(name = "created_action_id")
+    private Long createdActionId;
+
     // AI가 예측한 성공 가능성 (0~100)
     @Column(name = "expected_success_rate", precision = 5, scale = 2)
     private BigDecimal expectedSuccessRate;

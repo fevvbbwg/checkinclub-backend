@@ -28,6 +28,7 @@ public class AIRecommendationResponse {
     private String triggerReason;
     private Long originalGoalId;
     private Long originalActionId;
+    private Long createdActionId;
 
     private LocalDateTime createdAt;
 
@@ -40,6 +41,7 @@ public class AIRecommendationResponse {
                 .recommendedRecurrenceRule(rec.getRecommendedRecurrenceRule())
                 .aiReasoning(rec.getAiReasoning())
                 .expectedSuccessRate(rec.getExpectedSuccessRate())
+                .createdActionId(rec.getCreatedActionId())
                 .status(rec.getStatus())
                 .analysisContent(
                         rec.getIntervention() != null
