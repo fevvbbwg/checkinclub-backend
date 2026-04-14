@@ -2,9 +2,8 @@ package com.checkinclub.checkinclub_back.domain.social.crew.entity;
 
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.social.crew.enums.CrewType;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
 import com.checkinclub.checkinclub_back.global.common.BaseEntity;
+import com.fasterxml.jackson.annotation.JsonIgnore; // Import 확인
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -25,8 +24,10 @@ public class Crew extends BaseEntity {
     @Column(name = "workspace_id")
     private Long id;
 
+    // 💡 중복되었던 creator 변수를 하나로 합치고 @JsonIgnore를 적용했습니다.
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "creator_id", nullable = false)
+    @JoinColumn(name = "creator_id", nullable = false, insertable = false, updatable = false)
+    @JsonIgnore
     private User creator;
 
     @Enumerated(EnumType.STRING)

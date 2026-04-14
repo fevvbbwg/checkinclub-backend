@@ -6,7 +6,7 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/check_in_club
     username: postgres
-    password: 1234
+    password: 123456
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -59,8 +59,7 @@ groq:
     url: https://api.groq.com/openai/v1/chat/completions
     model: llama-3.3-70b-versatile
 
-
 ollama:
   api:
     url: http://localhost:11434/api/chat
-  model: llama3.2:latest
+  model: llama3

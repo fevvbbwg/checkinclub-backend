@@ -48,6 +48,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/crew/**").permitAll()
                         .requestMatchers("/api/feeds/**").permitAll()
                         .requestMatchers("/images/**").permitAll()
+                        .requestMatchers("/api/query/**").permitAll()
+
+                        .requestMatchers("/images/**").permitAll()
                         // 기존 API 주소 허용
                         .requestMatchers("/users", "/users/**").permitAll()
                         .requestMatchers("/actions", "/actions/**").permitAll()

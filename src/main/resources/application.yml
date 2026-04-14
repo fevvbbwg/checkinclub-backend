@@ -75,3 +75,8 @@ logging:
   level:
     root: info
     org.hibernate.SQL: debug
+
+
+file:
+  upload-dir: D:/checkinclub_back/uploads/
+  access-url-prefix: /uploads/

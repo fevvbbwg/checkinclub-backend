@@ -161,7 +161,10 @@ public class User extends BaseEntity {
     @Builder.Default
     private Integer energy = 100;
 
-    @Column(nullable = false, length = 20)
+    // @Column(nullable = false)
+    // private String nickname;
+
+    @Column(length = 20)
     private String phone;
 
 
