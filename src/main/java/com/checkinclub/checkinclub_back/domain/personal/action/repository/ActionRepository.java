@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ActionRepository extends JpaRepository<Action, Long> {
@@ -45,4 +46,20 @@ public interface ActionRepository extends JpaRepository<Action, Long> {
 
     boolean existsByGoalIdAndUserIdAndKindAndStatus(Long id, Long id1, ActionKind actionKind, ActionStatus actionStatus);
 
-}
+        Optional<Action> findFirstByGoalIdAndUserIdAndKindAndStatus(
+                Long goalId,
+                Long userId,
+                ActionKind kind,
+                ActionStatus status
+        );
+
+        Optional<Action> findFirstByGoalIdAndUserIdAndKindAndStatusAndIdNot(
+                Long goalId,
+                Long userId,
+                ActionKind kind,
+                ActionStatus status,
+                Long id
+        );
+
+    }
+

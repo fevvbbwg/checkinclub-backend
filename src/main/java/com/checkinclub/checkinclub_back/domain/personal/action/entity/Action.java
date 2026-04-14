@@ -50,6 +50,9 @@ public class Action extends BaseEntity {
     @Column(name = "next_checkin_due")
     private LocalDateTime nextCheckinDue;
 
+    @Column(name = "replaced_action_id")
+    private Long replacedActionId;
+
     @Column(name = "verification_method", nullable = false, length = 30)
     @Builder.Default
     private String verificationMethod = "CHECK_ONLY";
