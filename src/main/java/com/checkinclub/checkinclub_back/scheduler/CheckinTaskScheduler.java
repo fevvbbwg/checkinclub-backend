@@ -18,7 +18,7 @@ public class CheckinTaskScheduler {
     private final DailyCheckinTaskService dailyCheckinTaskService;
     private final UserRepository userRepository;
 
-    @Scheduled(cron = "0 0 0 * * *")
+    @Scheduled(cron = "0 0 0 * * *", zone = "Asia/Seoul")
     public void createTodayTasks() {
         List<User> users = userRepository.findAll();
 
@@ -31,7 +31,7 @@ public class CheckinTaskScheduler {
         }
     }
 
-    @Scheduled(cron = "0 5 0 * * *")
+    @Scheduled(cron = "0 5 0 * * *", zone = "Asia/Seoul")
     public void markYesterdayMissed() {
         try {
             dailyCheckinTaskService.markMissedTasksOfYesterday();
