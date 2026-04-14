@@ -9,9 +9,12 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+
 public interface DailyCheckinTaskRepository extends JpaRepository<DailyCheckinTask, Long> {
 
-    Optional<DailyCheckinTask> findByActionIdAndUserIdAndTaskDate(Long actionId, Long userId, LocalDate taskDate);
+    boolean existsByActionIdAndUserIdAndTaskDate(Long actionId, Long userId, LocalDate taskDate);
+
+    List<DailyCheckinTask> findAllByActionIdAndUserIdAndTaskDate(Long actionId, Long userId, LocalDate taskDate);
 
     List<DailyCheckinTask> findByUserIdAndTaskDateOrderByCreatedAtAsc(Long userId, LocalDate taskDate);
 
@@ -20,15 +23,15 @@ public interface DailyCheckinTaskRepository extends JpaRepository<DailyCheckinTa
     List<DailyCheckinTask> findByTaskDate(LocalDate taskDate);
 
     List<DailyCheckinTask> findByTaskDateAndStatus(LocalDate taskDate, TaskStatus status);
+
     List<DailyCheckinTask> findByGoalIdAndUserIdAndTaskDateOrderByCreatedAtAsc(
             Long goalId, Long userId, LocalDate taskDate
     );
+
     List<DailyCheckinTask> findByGoalIdAndUserIdAndTaskDateBetweenOrderByTaskDateAsc(
             Long goalId,
             Long userId,
             LocalDate startDate,
             LocalDate endDate
     );
-
-
 }

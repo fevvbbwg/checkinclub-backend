@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,20 +31,18 @@ public class DailyCheckinTaskService {
     private final DailyCheckinTaskRepository dailyCheckinTaskRepository;
     private final ActionRepository actionRepository;
     private final UserRepository userRepository;
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
-    /**
-     * 홈 진입 시 호출하기 좋은 메서드
-     * 오늘 task가 없으면 생성하고, 있으면 그대로 둔다.
-     */
-    public void createTodayTasksForUser(Long userId) {
-        createTasksForUserByDate(userId, LocalDate.now());
+    private LocalDate todayKst() {
+        return LocalDate.now(KST);
     }
 
-    /**
-     * 스케줄러에서 전체 사용자 대상 호출하기 좋은 메서드
-     */
+    public void createTodayTasksForUser(Long userId) {
+        createTasksForUserByDate(userId, todayKst());
+    }
+
     public void createTodayTasksForAllUsers() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = todayKst();
         List<User> users = userRepository.findAll();
 
         int createdCount = 0;
@@ -71,16 +70,13 @@ public class DailyCheckinTaskService {
                 continue;
             }
 
-
             boolean alreadyExists = dailyCheckinTaskRepository
-                    .findByActionIdAndUserIdAndTaskDate(action.getId(), userId, taskDate)
-                    .isPresent();
+                    .existsByActionIdAndUserIdAndTaskDate(action.getId(), userId, taskDate);
 
             if (alreadyExists) {
                 log.debug("이미 task 존재: userId={}, actionId={}, date={}", userId, action.getId(), taskDate);
                 continue;
             }
-
 
             DailyCheckinTask task = buildTask(user, action, taskDate);
             dailyCheckinTaskRepository.save(task);
@@ -100,7 +96,7 @@ public class DailyCheckinTaskService {
     @Transactional(readOnly = true)
     public List<DailyCheckinTaskResponse> getTodayTasks(Long userId) {
         return dailyCheckinTaskRepository
-                .findByUserIdAndTaskDateOrderByCreatedAtAsc(userId, LocalDate.now())
+                .findByUserIdAndTaskDateOrderByCreatedAtAsc(userId, todayKst())
                 .stream()
                 .map(DailyCheckinTaskResponse::from)
                 .toList();
@@ -112,7 +108,7 @@ public class DailyCheckinTaskService {
     @Transactional(readOnly = true)
     public List<DailyCheckinTaskResponse> getTodayTasksByGoal(Long userId, Long goalId) {
         return dailyCheckinTaskRepository
-                .findByGoalIdAndUserIdAndTaskDateOrderByCreatedAtAsc(goalId, userId, LocalDate.now())
+                .findByGoalIdAndUserIdAndTaskDateOrderByCreatedAtAsc(goalId, userId, todayKst())
                 .stream()
                 .map(DailyCheckinTaskResponse::from)
                 .toList();
@@ -147,7 +143,7 @@ public class DailyCheckinTaskService {
      * 어제 미완료 task를 MISSED 처리
      */
     public void markMissedTasksOfYesterday() {
-        markMissedTasksByDate(LocalDate.now().minusDays(1));
+        markMissedTasksByDate(todayKst().minusDays(1));
     }
 
     /**
@@ -160,22 +156,18 @@ public class DailyCheckinTaskService {
 
         Goal goal = action.getGoal();
 
-        // 목표가 진행 중인지
         if (goal.getStatus() != GoalStatus.GOAL_ACTIVE) {
             return false;
         }
 
-        // 액션이 진행 중인지
         if (action.getStatus() != ActionStatus.ACTIVE) {
             return false;
         }
 
-        // 목표 기간 안에 있는 날짜인지
         if (!isWithinGoalPeriod(goal, taskDate)) {
             return false;
         }
 
-        // soft delete / 완료된 목표 방지
         if (goal.getStatus() == GoalStatus.COMPLETED || goal.getStatus() == GoalStatus.DELETED) {
             return false;
         }
