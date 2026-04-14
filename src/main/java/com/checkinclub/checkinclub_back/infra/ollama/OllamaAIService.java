@@ -270,7 +270,7 @@ public class OllamaAIService {
               "newActionTitle": "재설계된 새 액션명",
               "newActionDescription": "새 액션 설명",
               "newVerificationGuide": "인증 방법",
-              "newRecurrenceRule": "DAILY 또는 WEEKLY",
+              "newRecurrenceRule": "DAILY",
               "newDifficultyLevel": 1~3,
               "kind": "EXECUTION 또는 MEASUREMENT",
               "aiReasoning": "왜 이렇게 바꿨는지 (이전 설계와 비교해서)",
