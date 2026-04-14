@@ -77,15 +77,21 @@ public class DailyRaceScheduler {
             boolean userCompletedAnyTask = false;
 
             for (Action action : activeActions) {
-                DailyCheckinTask yesterdayTask = dailyCheckinTaskRepository
-                        .findByActionIdAndUserIdAndTaskDate(action.getId(), user.getId(), yesterday)
-                        .orElse(null);
+                List<DailyCheckinTask> yesterdayTasks = dailyCheckinTaskRepository
+                        .findAllByActionIdAndUserIdAndTaskDate(action.getId(), user.getId(), yesterday);
 
-                if (yesterdayTask == null) {
+                if (yesterdayTasks.isEmpty()) {
                     log.debug("어제 task 없음: userId={}, actionId={}, date={}",
                             user.getId(), action.getId(), yesterday);
                     continue;
                 }
+
+                if (yesterdayTasks.size() > 1) {
+                    log.warn("중복 task 감지: userId={}, actionId={}, date={}, count={}",
+                            user.getId(), action.getId(), yesterday, yesterdayTasks.size());
+                }
+
+                DailyCheckinTask yesterdayTask = yesterdayTasks.get(0);
 
                 if (yesterdayTask.getStatus() == ActionTaskStatusType.COMPLETED) {
                     action.successAction();
