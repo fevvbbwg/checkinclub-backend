@@ -29,9 +29,11 @@ spring:
   main:
     web-application-type: servlet
 jwt:
-  upload-dir: uploads/local
   secret: VlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9y
-  expiration-ms: 3600000
+  expiration-ms: 86400000
+
+file:
+  upload-dir: uploads/local
 
 
 cors:
