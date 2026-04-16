@@ -44,17 +44,21 @@ public class SecurityConfig {
                         // Swagger UI 및 관련 주소 허용
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-resources/**", "/webjars/**").permitAll()
                         .requestMatchers("/api/auth/**", "/login/**", "/oauth2/**").permitAll() // OAuth 관련 경로 추가 허용
-                        // [중요] 소셜 기능 API 허용 (이미지 명세 기준)
-                        .requestMatchers("/api/crew/**").permitAll()
-                        .requestMatchers("/api/feeds/**").permitAll()
+                        // 소셜 기능 API 허용
+                        .requestMatchers("/query/crews/created/me").authenticated()
+                        .requestMatchers("/query/crews/joined/me").authenticated()
+                        .requestMatchers("/query/crews/me").authenticated()
+                        .requestMatchers("/crew/**").permitAll()
+                        .requestMatchers("/feeds/**").permitAll()
                         .requestMatchers("/images/**").permitAll()
-                        .requestMatchers("/api/query/**").permitAll()
+                        .requestMatchers("/query/**").permitAll()
 
                         .requestMatchers("/images/**").permitAll()
                         // 기존 API 주소 허용
                         .requestMatchers("/users", "/users/**").permitAll()
                         .requestMatchers("/actions", "/actions/**").permitAll()
                         .requestMatchers("/goals", "/goals/**").permitAll()
+                        .requestMatchers("/home", "/home/**").permitAll()
 
                         // 그 외 요청은 인증 필요
                         .anyRequest().authenticated()

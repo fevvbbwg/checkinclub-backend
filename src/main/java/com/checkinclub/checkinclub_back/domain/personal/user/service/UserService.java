@@ -91,6 +91,7 @@ public class UserService {
                     signupRequest.getEmail(),
                     e.getMessage(),
                     e);
+            e.printStackTrace();
             throw new RuntimeException("회원가입 처리 중 오류가 발생했습니다.");
         }
     }
