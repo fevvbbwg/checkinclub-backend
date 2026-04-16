@@ -4,6 +4,7 @@ package com.checkinclub.checkinclub_back.domain.personal.goal.entity;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalType;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
+import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
 import com.checkinclub.checkinclub_back.global.common.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
@@ -37,6 +38,10 @@ public class Goal extends BaseEntity {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "workspace_id")
+    private Crew workspace;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "goal_type", nullable = false)
     private GoalType goalType;
@@ -64,6 +69,16 @@ public class Goal extends BaseEntity {
     @Column(name = "completion_rate", precision = 5, scale = 2)
     @Builder.Default
     private BigDecimal completionRate = BigDecimal.ZERO;
+
+    /** 코스 수행률: EXECUTION 액션들의 체크인 완료 비율 */
+    @Column(name = "action_completion_rate", precision = 5, scale = 2)
+    @Builder.Default
+    private BigDecimal actionCompletionRate = BigDecimal.ZERO;
+
+    /** 목표 진척도: typeSpecificData 기반 실제 결과 달성률 */
+    @Column(name = "outcome_progress_rate", precision = 5, scale = 2)
+    @Builder.Default
+    private BigDecimal outcomeProgressRate = BigDecimal.ZERO;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "type_specific_data", columnDefinition = "jsonb")
@@ -128,6 +143,26 @@ public class Goal extends BaseEntity {
         if (this.completionRate.compareTo(BigDecimal.valueOf(100)) >= 0) {
             this.status = GoalStatus.COMPLETED;
         }
+    }
+
+    public void updateActionCompletionRate(BigDecimal newRate) {
+        if (newRate == null) return;
+        this.actionCompletionRate = clampRate(newRate);
+    }
+
+    public void updateOutcomeProgressRate(BigDecimal newRate) {
+        if (newRate == null) return;
+        this.outcomeProgressRate = clampRate(newRate);
+
+        if (this.outcomeProgressRate.compareTo(BigDecimal.valueOf(100)) >= 0) {
+            this.status = GoalStatus.COMPLETED;
+        }
+    }
+
+    private BigDecimal clampRate(BigDecimal rate) {
+        if (rate.compareTo(BigDecimal.ZERO) < 0) return BigDecimal.ZERO;
+        if (rate.compareTo(BigDecimal.valueOf(100)) > 0) return BigDecimal.valueOf(100);
+        return rate;
     }
 
 }

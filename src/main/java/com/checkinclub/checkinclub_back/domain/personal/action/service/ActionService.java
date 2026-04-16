@@ -195,7 +195,7 @@ public class ActionService {
                 .recurrenceRule(DAILY_RULE)
                 .difficultyLevel(difficultyLevel)
                 .kind(kind)
-                .nextCheckinDue(tomorrow())
+                .nextCheckinDue(calculateInitialCheckinDue(goal))
                 .build();
     }
 
@@ -239,7 +239,7 @@ public class ActionService {
                 .recurrenceRule(DAILY_RULE)
                 .difficultyLevel(2)
                 .kind(ActionKind.EXECUTION)
-                .nextCheckinDue(tomorrow())
+                .nextCheckinDue(calculateInitialCheckinDue(goal))
                 .build();
     }
 
@@ -254,11 +254,17 @@ public class ActionService {
                 .recurrenceRule(DAILY_RULE)
                 .difficultyLevel(1)
                 .kind(ActionKind.MEASUREMENT)
-                .nextCheckinDue(tomorrow())
+                .nextCheckinDue(calculateInitialCheckinDue(goal))
                 .build();
     }
 
-    private LocalDateTime tomorrow() {
+    private LocalDateTime calculateInitialCheckinDue(Goal goal) {
+        if (goal.getWorkspace() != null && goal.getWorkspace().getStartDate() != null) {
+            LocalDate startDate = goal.getWorkspace().getStartDate();
+            if (startDate.isAfter(LocalDate.now())) {
+                return startDate.atTime(23, 59, 0);
+            }
+        }
         return LocalDateTime.now()
                 .plusDays(1)
                 .withHour(23)

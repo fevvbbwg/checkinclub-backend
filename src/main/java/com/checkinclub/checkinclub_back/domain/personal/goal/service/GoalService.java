@@ -14,6 +14,7 @@ import com.checkinclub.checkinclub_back.domain.personal.goal.dto.GoalHeatmapDayD
 import com.checkinclub.checkinclub_back.domain.personal.goal.dto.request.GoalCreateRequest;
 import com.checkinclub.checkinclub_back.domain.personal.goal.dto.response.*;
 import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
+import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalType;
 import com.checkinclub.checkinclub_back.domain.personal.goal.repository.GoalRepository;
@@ -138,6 +139,74 @@ public class GoalService {
         );
 
         log.info("사용자 목표 생성 완료 -> {} -> {}", savedGoal.getTitle(), savedGoal.getGoalType());
+
+        return toGoalResponse(savedGoal);
+    }
+
+    @Transactional
+    public GoalResponse createCrewGoal(Long userId, Crew crew, UserContextRequest surveyReq) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
+
+        if (surveyReq != null && surveyReq.getLifestyle() != null) {
+            userContextService.saveOrUpdate(userId, surveyReq);
+        }
+
+        String contextSummary = userContextService.getPromptSummary(userId);
+        
+        String fullPrompt = "크루 공동 목표: [" + crew.getCrewGoal() + "]\n내 라이프스타일 맥락:\n" + contextSummary;
+        
+        String aiRaw = aiService.analyzeGoalType(crew.getCrewGoal(), fullPrompt);
+
+        GoalType goalType = GoalType.TYPE_A;
+        String raceCourse = crew.getName() + " 코스";
+        Map<String, Object> typeSpecificData = Map.of(
+                "target_days", 30,
+                "success_days", 0,
+                "current_streak", 0
+        );
+
+        try {
+            String cleaned = aiRaw.replaceAll("(?s)```json\\s*", "").replaceAll("```", "").trim();
+            JsonNode node = objectMapper.readTree(cleaned);
+            goalType = GoalType.valueOf(node.path("goalType").asText("TYPE_A"));
+            raceCourse = node.path("raceCourse").asText(raceCourse);
+            JsonNode dataNode = node.path("typeSpecificData");
+            if (!dataNode.isMissingNode()) {
+                typeSpecificData = objectMapper.convertValue(dataNode, Map.class);
+            }
+        } catch (Exception e) {
+            log.warn("AI 프롬프트 파싱 실패 기본적용: {}", e.getMessage());
+        }
+
+        LocalDate fallbackStartDate = crew.getStartDate() != null ? crew.getStartDate() : LocalDate.now();
+        LocalDate fallbackEndDate = crew.getEndDate() != null ? crew.getEndDate() : LocalDate.now().plusDays(30);
+
+        Goal savedGoal = goalRepository.save(
+                Goal.builder()
+                        .user(user)
+                        .workspace(crew)
+                        .goalType(goalType)
+                        .title("[" + crew.getName() + "] 연동 미션")
+                        .description(crew.getCrewGoal() + " 달성을 위해 코치가 짜준 설계")
+                        .raceCourse(raceCourse)
+                        .typeSpecificData(typeSpecificData)
+                        .isAiGenerated(true)
+                        .startDate(fallbackStartDate)
+                        .targetDate(fallbackEndDate)
+                        .build()
+        );
+
+        Map<String, Object> aiOutputMap = new HashMap<>();
+        aiOutputMap.put("goalType", goalType.name());
+        aiOutputMap.put("raceCourse", raceCourse);
+        aiOutputMap.put("typeSpecificData", typeSpecificData);
+
+        aiDesignHistoryService.saveHistory(
+                user, savedGoal, "INITIAL", aiOutputMap, "크루 공동 목표 기반 최초 코스 설계", null
+        );
+
+        log.info("크루 매핑 목표 생성 완료 -> {} -> {}", savedGoal.getTitle(), savedGoal.getGoalType());
 
         return toGoalResponse(savedGoal);
     }
