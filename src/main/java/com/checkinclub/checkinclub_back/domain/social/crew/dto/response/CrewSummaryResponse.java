@@ -17,6 +17,7 @@ public class CrewSummaryResponse {
     private Boolean isPublic;
     private Integer maxMembers;
     private Integer currentMembersCount;
+    private String coverImageUrl;
 
     public static CrewSummaryResponse from(Crew crew) {
         return CrewSummaryResponse.builder()
@@ -28,6 +29,7 @@ public class CrewSummaryResponse {
                 .isPublic(crew.getIsPublic())
                 .maxMembers(crew.getMaxMembers())
                 .currentMembersCount(crew.getCurrentMembersCount())
+                .coverImageUrl(crew.getCoverImageUrl())
                 .build();
     }
 }

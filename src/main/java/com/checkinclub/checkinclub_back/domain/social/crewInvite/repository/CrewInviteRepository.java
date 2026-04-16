@@ -12,4 +12,6 @@ public interface CrewInviteRepository extends JpaRepository<CrewInvite, Long> {
     Optional<CrewInvite> findByInviteCode(String inviteCode);
 
     List<CrewInvite> findByCrewIdAndStatus(Long crewId, InviteStatus status);
+
+    void deleteByCrewId(Long crewId);
 }
