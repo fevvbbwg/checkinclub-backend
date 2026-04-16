@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
+import java.time.LocalDate;
 
 @Getter
 @Setter
@@ -21,8 +22,18 @@ public class CrewCreateRequest {
     private String description;
 
     private String trackTheme;
+    
+    private String coverImageUrl;
 
     private Boolean isPublic;
+
+    private LocalDate recruitStartDate;
+    private LocalDate recruitEndDate;
+    private LocalDate startDate;
+    private LocalDate endDate;
+    
+    @NotBlank
+    private String crewGoal;
 
     @Min(2)
     @Max(100)

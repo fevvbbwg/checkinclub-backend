@@ -2,12 +2,14 @@ package com.checkinclub.checkinclub_back.domain.social.crew.entity;
 
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.social.crew.enums.CrewType;
+import com.checkinclub.checkinclub_back.domain.social.crew.enums.CrewStatus;
 import com.checkinclub.checkinclub_back.global.common.BaseEntity;
-import com.fasterxml.jackson.annotation.JsonIgnore; // Import 확인
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "workspaces", indexes = {
@@ -24,9 +26,8 @@ public class Crew extends BaseEntity {
     @Column(name = "workspace_id")
     private Long id;
 
-    // 💡 중복되었던 creator 변수를 하나로 합치고 @JsonIgnore를 적용했습니다.
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "creator_id", nullable = false, insertable = false, updatable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "creator_id", nullable = false, updatable = false)
     @JsonIgnore
     private User creator;
 
@@ -65,6 +66,26 @@ public class Crew extends BaseEntity {
     @Column(name = "average_completion_rate", precision = 5, scale = 2)
     @Builder.Default
     private BigDecimal averageCompletionRate = BigDecimal.ZERO;
+
+    @Column(name = "recruit_start_date")
+    private LocalDate recruitStartDate;
+
+    @Column(name = "recruit_end_date")
+    private LocalDate recruitEndDate;
+
+    @Column(name = "start_date")
+    private LocalDate startDate;
+
+    @Column(name = "end_date")
+    private LocalDate endDate;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, columnDefinition = "varchar(255) default 'RECRUITING'")
+    @Builder.Default
+    private CrewStatus status = CrewStatus.RECRUITING;
+
+    @Column(name = "crew_goal", length = 300)
+    private String crewGoal;
 
     public void addTeamDistance(Long distance) {
         this.totalTeamDistance += distance;

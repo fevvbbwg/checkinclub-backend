@@ -11,15 +11,24 @@ import com.checkinclub.checkinclub_back.domain.social.crew.dto.request.CrewJoinB
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.response.CrewCreateResponse;
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.response.CrewInviteResponse;
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.response.CrewJoinResponse;
+import com.checkinclub.checkinclub_back.domain.social.crew.dto.response.CrewJoinResponse;
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.response.CrewLeaveResponse;
+import com.checkinclub.checkinclub_back.domain.social.crew.dto.request.CrewJoinRequest;
+import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalService;
+import com.checkinclub.checkinclub_back.domain.personal.goal.dto.response.GoalResponse;
 import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
 import com.checkinclub.checkinclub_back.domain.social.crew.repository.CrewRepository;
 import com.checkinclub.checkinclub_back.domain.social.crewInvite.entity.CrewInvite;
 import com.checkinclub.checkinclub_back.domain.social.crewInvite.enums.InviteStatus;
 import com.checkinclub.checkinclub_back.domain.social.crewInvite.repository.CrewInviteRepository;
+import com.checkinclub.checkinclub_back.domain.social.feed.repository.FeedRepository;
+import com.checkinclub.checkinclub_back.domain.social.ranking.repository.RankingRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.checkinclub.checkinclub_back.domain.personal.activityLog.service.ActivityLogService;
+import com.checkinclub.checkinclub_back.domain.personal.activityLog.enums.ActivityType;
+import java.util.Map;
 
 import java.time.LocalDateTime;
 
@@ -31,7 +40,11 @@ public class CrewCommandService {
     private final CrewRepository crewRepository;
     private final CrewMemberRepository crewMemberRepository;
     private final CrewInviteRepository crewInviteRepository;
+    private final FeedRepository feedRepository;
+    private final RankingRepository rankingRepository;
     private final UserRepository userRepository;
+    private final ActivityLogService activityLogService;
+    private final GoalService goalService;
 
     public CrewCreateResponse createCrew(Long userId, CrewCreateRequest request) {
         User creator = getUser(userId);
@@ -42,9 +55,15 @@ public class CrewCommandService {
                 .name(request.getName())
                 .description(request.getDescription())
                 .trackTheme(request.getTrackTheme())
+                .coverImageUrl(request.getCoverImageUrl())
                 .isPublic(Boolean.TRUE.equals(request.getIsPublic()))
                 .maxMembers(request.getMaxMembers() != null ? request.getMaxMembers() : 50)
                 .currentMembersCount(1)
+                .recruitStartDate(request.getRecruitStartDate())
+                .recruitEndDate(request.getRecruitEndDate())
+                .startDate(request.getStartDate())
+                .endDate(request.getEndDate())
+                .crewGoal(request.getCrewGoal())
                 .build());
 
         crewMemberRepository.save(CrewMember.builder()
@@ -112,15 +131,51 @@ public class CrewCommandService {
                 .build();
     }
 
+    public CrewJoinResponse joinCrew(Long userId, Long crewId, CrewJoinRequest request) {
+        User user = getUser(userId);
+        Crew crew = getCrew(crewId);
+
+        if (crewMemberRepository.existsByWorkspaceIdAndUserId(crew.getId(), userId)) {
+            throw new RuntimeException("이미 가입한 크루입니다.");
+        }
+        if (crew.isFull()) {
+            throw new RuntimeException("크루 정원이 가득 찼습니다.");
+        }
+        if (!Boolean.TRUE.equals(crew.getIsPublic())) {
+            throw new RuntimeException("비공개 크루는 초대 코드로만 가입 가능합니다.");
+        }
+
+        CrewMember member = crewMemberRepository.save(CrewMember.builder()
+                .workspace(crew)
+                .user(user)
+                .role(MemberRole.RACER)
+                .build());
+        crew.incrementMemberCount();
+
+        if (request != null && request.getSurvey() != null) {
+            goalService.createCrewGoal(userId, crew, request.getSurvey());
+        }
+
+        activityLogService.logActivity(user, ActivityType.CREW_JOIN, Map.of(
+                "crewId", crew.getId(),
+                "crewName", crew.getName()
+        ));
+
+        return CrewJoinResponse.builder()
+                .crewId(crew.getId())
+                .crewName(crew.getName())
+                .memberId(member.getId())
+                .role(member.getRole())
+                .build();
+    }
+
     public CrewLeaveResponse leaveCrew(Long userId, Long crewId) {
         CrewMember member = crewMemberRepository.findByWorkspaceIdAndUserId(crewId, userId)
                 .orElseThrow(() -> new RuntimeException("가입한 크루가 아닙니다."));
 
         if (member.isLeader()) {
-            long leaderCount = crewMemberRepository.countByWorkspaceIdAndRole(crewId, MemberRole.LEADER);
-            if (leaderCount <= 1) {
-                throw new RuntimeException("마지막 리더는 위임 후 탈퇴할 수 있습니다.");
-            }
+            deleteCrew(crewId);
+            return new CrewLeaveResponse("크루를 삭제했습니다.");
         }
 
         Crew crew = member.getWorkspace();
@@ -128,6 +183,44 @@ public class CrewCommandService {
         crew.decrementMemberCount();
 
         return new CrewLeaveResponse("크루를 탈퇴했습니다.");
+    }
+
+    public void kickMember(Long leaderId, Long crewId, Long targetUserId) {
+        validateLeader(crewId, leaderId);
+
+        if (leaderId.equals(targetUserId)) {
+            throw new RuntimeException("본인을 추방할 수 없습니다. 탈퇴 기능을 이용해주세요.");
+        }
+
+        CrewMember targetMember = crewMemberRepository.findByWorkspaceIdAndUserId(crewId, targetUserId)
+                .orElseThrow(() -> new RuntimeException("해당 멤버를 찾을 수 없습니다."));
+
+        if (targetMember.isLeader()) {
+            throw new RuntimeException("다른 리더를 추방할 수 없습니다.");
+        }
+
+        Crew crew = targetMember.getWorkspace();
+        crewMemberRepository.delete(targetMember);
+        crew.decrementMemberCount();
+
+        User leader = getUser(leaderId);
+        User kickedUser = targetMember.getUser();
+        activityLogService.logActivity(leader, ActivityType.CREW_LEAVE, Map.of(
+                "subType", "KICK",
+                "crewId", crew.getId(),
+                "kickedUserId", kickedUser.getId(),
+                "kickedUserName", kickedUser.getUsername()
+        ));
+    }
+
+    private void deleteCrew(Long crewId) {
+        Crew crew = getCrew(crewId);
+
+        feedRepository.detachCrewByCrewId(crewId);
+        rankingRepository.deleteByCrewId(crewId);
+        crewInviteRepository.deleteByCrewId(crewId);
+        crewMemberRepository.deleteByWorkspaceId(crewId);
+        crewRepository.delete(crew);
     }
 
     private CrewInvite createInviteEntity(Crew crew, User inviter, int expiresInDays) {
