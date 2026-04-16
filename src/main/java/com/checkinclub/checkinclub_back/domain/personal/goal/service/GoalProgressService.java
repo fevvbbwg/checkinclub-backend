@@ -1,9 +1,9 @@
 package com.checkinclub.checkinclub_back.domain.personal.goal.service;
 
 import com.checkinclub.checkinclub_back.domain.personal.action.entity.Action;
+import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionKind;
 import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionStatus;
 import com.checkinclub.checkinclub_back.domain.personal.action.repository.ActionRepository;
-import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.DailyCheckinTask;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.enums.ActionTaskStatusType;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.DailyCheckinTaskRepository;
 import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
@@ -19,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -144,27 +145,59 @@ public class GoalProgressService {
             if (data == null) {
                 log.warn("Goal 달성률 재계산 실패: typeSpecificData 없음 | goalId={}", goal.getId());
                 goal.updateCompletionRate(BigDecimal.ZERO);
+                goal.updateOutcomeProgressRate(BigDecimal.ZERO);
+                goal.updateActionCompletionRate(BigDecimal.ZERO);
                 goalRepository.save(goal);
                 return;
             }
 
-            BigDecimal rate = switch (goal.getGoalType()) {
+            // 목표 진척도 (결과 달성률)
+            BigDecimal outcomeRate = switch (goal.getGoalType()) {
                 case TYPE_A -> calcTypeA(data);
                 case TYPE_B -> calcTypeB(data);
                 case TYPE_D -> calcTypeD(goal);
                 default -> BigDecimal.ZERO;
             };
+            BigDecimal normalizedOutcome = outcomeRate.setScale(1, RoundingMode.HALF_UP);
 
-            BigDecimal normalized = rate.setScale(1, RoundingMode.HALF_UP);
-            goal.updateCompletionRate(normalized);
+            // 코스 수행률 (EXECUTION 액션들의 체크인 완료 비율)
+            BigDecimal actionRate = calcActionCompletionRate(goal);
+            BigDecimal normalizedAction = actionRate.setScale(1, RoundingMode.HALF_UP);
+
+            goal.updateOutcomeProgressRate(normalizedOutcome);
+            goal.updateActionCompletionRate(normalizedAction);
+            goal.updateCompletionRate(normalizedOutcome);
             goalRepository.save(goal);
 
-            log.info("Goal 달성률 재계산 완료 | goalId={} | title={} | rate={}%",
-                    goal.getId(), goal.getTitle(), normalized);
+            log.info("Goal 진행률 재계산 완료 | goalId={} | outcomeRate={}% | actionRate={}%",
+                    goal.getId(), normalizedOutcome, normalizedAction);
         } catch (Exception e) {
             log.warn("Goal 달성률 재계산 실패 | goalId={} | error={}", goal.getId(), e.getMessage());
             throw e;
         }
+    }
+
+    private BigDecimal calcActionCompletionRate(Goal goal) {
+        List<Action> executionActions = actionRepository.findByGoalId(goal.getId())
+                .stream()
+                .filter(a -> a.getKind() == ActionKind.EXECUTION && a.getStatus() == ActionStatus.ACTIVE)
+                .toList();
+
+        if (executionActions.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+
+        double totalSuccess = executionActions.stream()
+                .mapToInt(Action::getSuccessfulCheckins)
+                .sum();
+        double totalCheckins = executionActions.stream()
+                .mapToInt(Action::getTotalCheckins)
+                .sum();
+
+        if (totalCheckins == 0) return BigDecimal.ZERO;
+
+        double rawRate = (totalSuccess / totalCheckins) * 100;
+        return clampPercent(rawRate);
     }
 
     private BigDecimal calcTypeA(Map<String, Object> data) {
