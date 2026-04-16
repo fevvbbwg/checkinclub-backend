@@ -3,6 +3,7 @@ package com.checkinclub.checkinclub_back.api;
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.request.CrewCreateRequest;
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.request.CrewInviteCreateRequest;
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.request.CrewJoinByInviteRequest;
+import com.checkinclub.checkinclub_back.domain.social.crew.dto.request.CrewJoinRequest;
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.response.CrewCreateResponse;
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.response.CrewInviteResponse;
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.response.CrewJoinResponse;
@@ -54,10 +55,30 @@ public class CrewController {
         return ResponseEntity.ok(ApiResponse.success(response, "크루에 가입했습니다."));
     }
 
+    @PostMapping("/{crewId}/join")
+    public ResponseEntity<ApiResponse<CrewJoinResponse>> joinCrew(
+            @PathVariable Long crewId,
+            @RequestBody(required = false) CrewJoinRequest request
+    ) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        CrewJoinResponse response = crewCommandService.joinCrew(userId, crewId, request);
+        return ResponseEntity.ok(ApiResponse.success(response, "크루 합류 및 행동 목표 설계가 완료되었습니다!"));
+    }
+
     @PostMapping("/{crewId}/leave")
     public ResponseEntity<ApiResponse<CrewLeaveResponse>> leaveCrew(@PathVariable Long crewId) {
         Long userId = SecurityUtil.getCurrentUserId();
         CrewLeaveResponse response = crewCommandService.leaveCrew(userId, crewId);
         return ResponseEntity.ok(ApiResponse.success(response, response.getMessage()));
+    }
+
+    @PostMapping("/{crewId}/kick/{userId}")
+    public ResponseEntity<ApiResponse<Void>> kickMember(
+            @PathVariable Long crewId,
+            @PathVariable Long userId
+    ) {
+        Long leaderId = SecurityUtil.getCurrentUserId();
+        crewCommandService.kickMember(leaderId, crewId, userId);
+        return ResponseEntity.ok(ApiResponse.success(null, "멤버를 추방했습니다."));
     }
 }

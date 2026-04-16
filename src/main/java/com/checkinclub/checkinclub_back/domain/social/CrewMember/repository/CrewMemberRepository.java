@@ -16,4 +16,8 @@ public interface CrewMemberRepository extends JpaRepository<CrewMember, Long> {
     long countByWorkspaceIdAndRole(Long workspaceId, MemberRole role);
 
     List<CrewMember> findByUserIdOrderByJoinedAtDesc(Long userId);
+
+    List<CrewMember> findByWorkspaceIdOrderByJoinedAtAsc(Long workspaceId);
+
+    void deleteByWorkspaceId(Long workspaceId);
 }
