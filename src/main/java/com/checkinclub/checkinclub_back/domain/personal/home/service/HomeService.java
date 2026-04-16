@@ -14,6 +14,10 @@ import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalService
 import com.checkinclub.checkinclub_back.domain.personal.home.dto.HomeResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
+import com.checkinclub.checkinclub_back.domain.personal.dashboard.service.DailyInspirationService;
+import com.checkinclub.checkinclub_back.domain.personal.dashboard.dto.DailyInspirationResponse;
+import com.checkinclub.checkinclub_back.domain.personal.dashboard.service.DashboardService;
+import com.checkinclub.checkinclub_back.domain.personal.dashboard.dto.DashboardAnalysisResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -32,6 +36,8 @@ public class HomeService {
     private final GoalService goalService;
     private final DailyCheckinTaskService dailyCheckinTaskService;
     private final DailyCheckinTaskRepository dailyCheckinTaskRepository;
+    private final DailyInspirationService dailyInspirationService;
+    private final DashboardService dashboardService;
 
     @Transactional
     public HomeResponse getDashboard(Long userId) {
@@ -70,6 +76,7 @@ public class HomeService {
                 .todayTasks(todayTaskDtos)
                 .todayCompletedCount(completedCount)
                 .todayTotalCount(todayTaskDtos.size())
+                .dailyInspiration(dailyInspirationService.getTodayInspiration(user, 100)) // 달성률 계산 로직 중복 피하기 위해 일단 100 전달 (AI 프롬프트용)
                 .build();
     }
 }

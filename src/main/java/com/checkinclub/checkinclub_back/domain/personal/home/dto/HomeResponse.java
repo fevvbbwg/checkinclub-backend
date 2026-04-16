@@ -1,6 +1,7 @@
 package com.checkinclub.checkinclub_back.domain.personal.home.dto;
 
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.TodayTaskDto;
+import com.checkinclub.checkinclub_back.domain.personal.dashboard.dto.DailyInspirationResponse;
 import com.checkinclub.checkinclub_back.domain.personal.goal.dto.response.GoalResponse;
 import lombok.*;
 
@@ -27,4 +28,6 @@ public class HomeResponse {
 
     private Integer todayCompletedCount;
     private Integer todayTotalCount;
+
+    private DailyInspirationResponse dailyInspiration;
 }
