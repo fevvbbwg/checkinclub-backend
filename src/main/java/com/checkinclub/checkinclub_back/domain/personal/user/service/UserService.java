@@ -1,8 +1,11 @@
-
 package com.checkinclub.checkinclub_back.domain.personal.user.service;
 
+import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.FindIdRequest;
+import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.FindPasswordRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.LoginRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.SignupRequest;
+import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.FindIdResponse;
+import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.FindPasswordResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.UserResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
@@ -63,7 +66,7 @@ public class UserService {
                     .recoveryMode(false)
                     .aiAnalysisScore(BigDecimal.valueOf(1.00))
                     .morningBriefingTime(LocalTime.of(9, 0))
-                    .phone(signupRequest.getPhone())
+                    .phone(normalizePhone(signupRequest.getPhone()))
                     .build();
 
             User saved = userRepository.save(user);
@@ -91,12 +94,11 @@ public class UserService {
                     signupRequest.getEmail(),
                     e.getMessage(),
                     e);
-            e.printStackTrace();
             throw new RuntimeException("회원가입 처리 중 오류가 발생했습니다.");
         }
     }
 
-    public UserResponse login(LoginRequest loginRequest){
+    public UserResponse login(LoginRequest loginRequest) {
         try {
             Authentication authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
@@ -104,8 +106,7 @@ public class UserService {
                             loginRequest.getPassword())
             );
 
-            CustomUserDetails principal =
-                    (CustomUserDetails) authentication.getPrincipal();
+            CustomUserDetails principal = (CustomUserDetails) authentication.getPrincipal();
             String username = principal.getUsername();
 
             User user = userRepository.findByUsername(username)
@@ -115,10 +116,30 @@ public class UserService {
 
             return new UserResponse(token, "Bearer", user.getUsername(), user.getEmail());
 
-        } catch(BadCredentialsException e) {
+        } catch (BadCredentialsException e) {
             throw new RuntimeException("잘못된 사용자 이름 또는 비밀번호입니다.");
         }
     }
 
+    @Transactional(readOnly = true)
+    public FindIdResponse findId(FindIdRequest request) {
+        User user = userRepository.findByNicknameAndPhone(request.getUserName(), normalizePhone(request.getPhone()))
+                .orElseThrow(() -> new RuntimeException("일치하는 회원 정보를 찾을 수 없습니다."));
 
+        return new FindIdResponse(user.getUsername());
+    }
+
+    @Transactional
+    public FindPasswordResponse resetPassword(FindPasswordRequest request) {
+        User user = userRepository.findByUsernameAndPhone(request.getUserId(), normalizePhone(request.getPhone()))
+                .orElseThrow(() -> new RuntimeException("일치하는 회원 정보를 찾을 수 없습니다."));
+
+        user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+
+        return new FindPasswordResponse(true);
+    }
+
+    private String normalizePhone(String phone) {
+        return phone == null ? null : phone.replaceAll("[^0-9]", "");
+    }
 }

@@ -1,7 +1,11 @@
 package com.checkinclub.checkinclub_back.api;
 
+import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.FindIdRequest;
+import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.FindPasswordRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.LoginRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.SignupRequest;
+import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.FindIdResponse;
+import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.FindPasswordResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.UserResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.service.UserService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
@@ -17,12 +21,10 @@ public class UserController {
 
     private final UserService userService;
 
-
-
     @PostMapping("/signup")
     public ApiResponse<UserResponse> signup(@Valid @RequestBody SignupRequest signupRequest) {
         UserResponse response = userService.createUser(signupRequest);
-        return ApiResponse.raceSuccess(response, "회원가입 완료 - 새로운 레이서 등록 완료! 레이스에 참가하세요!");
+        return ApiResponse.raceSuccess(response, "회원가입이 완료되었습니다.");
     }
 
     @PostMapping("/login")
@@ -31,16 +33,20 @@ public class UserController {
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping("/find-id")
+    public ApiResponse<FindIdResponse> findId(@Valid @RequestBody FindIdRequest request) {
+        FindIdResponse response = userService.findId(request);
+        return ApiResponse.success(response, "아이디 조회가 완료되었습니다.");
+    }
+
+    @PostMapping("/reset-password")
+    public ApiResponse<FindPasswordResponse> resetPassword(@Valid @RequestBody FindPasswordRequest request) {
+        FindPasswordResponse response = userService.resetPassword(request);
+        return ApiResponse.success(response, "비밀번호가 재설정되었습니다.");
+    }
 
     @GetMapping("/test")
     public ResponseEntity<String> test() {
         return ResponseEntity.ok("인증된 사용자만 접근 가능합니다.");
     }
-
-
-//    @PutMapping("/{id}")
-//    public ApiResponse<UserResponse> updateUser(@PathVariable Long id , @Valid @RequestBody UserUpdateRequest request) {
-//        UserResponse response = userService.updateUser(id, request);
-//        return ApiResponse.success(response, "레이서(회원) 정보가 업데이트되었습니다.");
-//    }
 }
