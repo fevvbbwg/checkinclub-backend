@@ -9,11 +9,12 @@ import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.FindPa
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.UserResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
+import com.checkinclub.checkinclub_back.domain.personal.profile.entity.Profile;
+import com.checkinclub.checkinclub_back.domain.personal.profile.repository.ProfileRepository;
 import com.checkinclub.checkinclub_back.global.security.CustomUserDetails;
 import com.checkinclub.checkinclub_back.global.security.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -34,6 +35,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final AuthenticationManager authenticationManager;
+    private final ProfileRepository profileRepository; // ⭐ 프로필 자동 생성을 위해 추가
 
     @Transactional
     public UserResponse createUser(SignupRequest signupRequest) {
@@ -41,15 +43,10 @@ public class UserService {
             log.info("회원가입 시도: username={}, email={}", signupRequest.getUsername(), signupRequest.getEmail());
 
             if (userRepository.existsByUsername(signupRequest.getUsername())) {
-                log.warn("회원가입 실패 - 이미 존재하는 username: {}", signupRequest.getUsername());
                 throw new RuntimeException("이미 존재하는 사용자 이름입니다.");
             }
 
-            if (userRepository.findByEmail(signupRequest.getEmail()).isPresent()) {
-                log.warn("회원가입 실패 - 이미 존재하는 email: {}", signupRequest.getEmail());
-                throw new RuntimeException("이미 존재하는 이메일입니다.");
-            }
-
+            // 1. 유저 정보 저장
             User user = User.builder()
                     .username(signupRequest.getUsername())
                     .passwordHash(passwordEncoder.encode(signupRequest.getPassword()))
@@ -71,33 +68,32 @@ public class UserService {
 
             User saved = userRepository.save(user);
 
-            log.info("회원가입 성공: userId={}, username={}", saved.getId(), saved.getUsername());
+            // 2. ⭐ [자동화] 회원가입 성공 시 프로필 데이터 자동 생성
+            Profile profile = Profile.builder()
+                    .memberId(saved.getId())
+                    .userHandle("@" + saved.getNickname())
+                    .vehicleLevel(1)
+                    .vehicleName("starter cart")
+                    .currentXp(0)
+                    .maxXp(100)
+                    .currentStreak(1)
+                    .completedCheckinsCount(0)
+                    .totalDistance(0.0)
+                    .build();
 
-            return new UserResponse(
-                    null,
-                    "Bearer",
-                    saved.getUsername(),
-                    saved.getEmail()
-            );
+            profileRepository.save(profile);
 
-        } catch (DataIntegrityViolationException e) {
-            log.error("회원가입 DB 제약조건 오류: username={}, email={}, message={}",
-                    signupRequest.getUsername(),
-                    signupRequest.getEmail(),
-                    e.getMessage(),
-                    e);
-            throw new RuntimeException("DB 저장 중 중복 또는 제약조건 오류가 발생했습니다.");
+            log.info("회원가입 및 프로필 생성 성공: userId={}", saved.getId());
+
+            return new UserResponse(null, "Bearer", saved.getUsername(), saved.getEmail());
 
         } catch (Exception e) {
-            log.error("회원가입 중 서버 오류 발생: username={}, email={}, message={}",
-                    signupRequest.getUsername(),
-                    signupRequest.getEmail(),
-                    e.getMessage(),
-                    e);
+            log.error("회원가입 중 서버 오류 발생", e);
             throw new RuntimeException("회원가입 처리 중 오류가 발생했습니다.");
         }
     }
 
+    // 🏆 [에러 해결 1] UserController에서 찾는 login 메서드
     public UserResponse login(LoginRequest loginRequest) {
         try {
             Authentication authentication = authenticationManager.authenticate(
@@ -107,9 +103,7 @@ public class UserService {
             );
 
             CustomUserDetails principal = (CustomUserDetails) authentication.getPrincipal();
-            String username = principal.getUsername();
-
-            User user = userRepository.findByUsername(username)
+            User user = userRepository.findByUsername(principal.getUsername())
                     .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
 
             String token = jwtTokenProvider.createToken(user.getUsername(), user.getId(), user.getRole());
@@ -121,6 +115,7 @@ public class UserService {
         }
     }
 
+    // 🏆 [에러 해결 2] UserController에서 찾는 findId 메서드
     @Transactional(readOnly = true)
     public FindIdResponse findId(FindIdRequest request) {
         User user = userRepository.findByNicknameAndPhone(request.getUserName(), normalizePhone(request.getPhone()))
@@ -129,6 +124,7 @@ public class UserService {
         return new FindIdResponse(user.getUsername());
     }
 
+    // 🏆 [에러 해결 3] UserController에서 찾는 resetPassword 메서드
     @Transactional
     public FindPasswordResponse resetPassword(FindPasswordRequest request) {
         User user = userRepository.findByUsernameAndPhone(request.getUserId(), normalizePhone(request.getPhone()))

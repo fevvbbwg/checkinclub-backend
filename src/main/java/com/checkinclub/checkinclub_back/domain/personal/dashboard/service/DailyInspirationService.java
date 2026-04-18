@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException; // 추가
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -29,17 +30,15 @@ public class DailyInspirationService {
     @Transactional
     public DailyInspirationResponse getTodayInspiration(User user, int weekSuccessRate) {
         LocalDate today = LocalDate.now();
+
+        // 1. 먼저 조회를 시도 (Desc 정렬로 가장 최신 것 하나만)
         Optional<DailyInspiration> existing = inspirationRepository.findTopByUserIdAndTargetDateOrderByCreatedAtDesc(user.getId(), today);
 
         if (existing.isPresent()) {
-            DailyInspiration ins = existing.get();
-            return DailyInspirationResponse.builder()
-                    .quote(ins.getQuote())
-                    .author(ins.getAuthor())
-                    .aiAdvice(ins.getAiAdvice())
-                    .build();
+            return convertToResponse(existing.get());
         }
 
+        // 2. 데이터가 없는 경우 새로 생성 로직 시작
         String quote = "Success is not final, failure is not fatal: it is the courage to continue that counts.";
         String author = "Winston Churchill";
 
@@ -72,12 +71,26 @@ public class DailyInspirationService {
                 .aiAdvice(aiAdvice)
                 .build();
 
-        inspirationRepository.save(newInspiration);
+        try {
+            // ⭐ 3. 저장 시도 (여기서 중복 키 에러 발생 가능성 차단)
+            DailyInspiration savedInspiration = inspirationRepository.save(newInspiration);
+            return convertToResponse(savedInspiration);
+        } catch (DataIntegrityViolationException e) {
+            // ⭐ 4. 만약 그 찰나의 순간에 다른 스레드가 먼저 저장했다면?
+            // 에러를 뿜지 말고 다시 조회해서 반환!
+            log.warn("중복된 명언 생성이 감지되어 기존 데이터를 반환합니다. UserID: {}", user.getId());
+            return inspirationRepository.findTopByUserIdAndTargetDateOrderByCreatedAtDesc(user.getId(), today)
+                    .map(this::convertToResponse)
+                    .orElseGet(() -> convertToResponse(newInspiration)); // 최악의 경우 임시 객체 반환
+        }
+    }
 
+    // 반복되는 빌더 패턴을 헬퍼 메서드로 분리 (가독성 향상)
+    private DailyInspirationResponse convertToResponse(DailyInspiration ins) {
         return DailyInspirationResponse.builder()
-                .quote(quote)
-                .author(author)
-                .aiAdvice(aiAdvice)
+                .quote(ins.getQuote())
+                .author(ins.getAuthor())
+                .aiAdvice(ins.getAiAdvice())
                 .build();
     }
 }

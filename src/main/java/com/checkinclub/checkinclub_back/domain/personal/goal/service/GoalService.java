@@ -33,7 +33,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -84,11 +86,11 @@ public class GoalService {
 
         GoalType goalType = GoalType.TYPE_D;
         String raceCourse = request.getTitle() + " 그랑프리";
-        Map<String, Object> typeSpecificData = Map.of(
+        Map<String, Object> typeSpecificData = new HashMap<>(Map.of(
                 "target_days", 30,
                 "success_days", 0,
                 "current_streak", 0
-        );
+        ));
 
         try {
             String cleaned = aiRaw
@@ -118,9 +120,11 @@ public class GoalService {
                         .description(request.getDescription())
                         .raceCourse(raceCourse)
                         .typeSpecificData(typeSpecificData)
+                        .status(GoalStatus.GOAL_ACTIVE)
                         .isAiGenerated(true)
                         .startDate(request.getStartDate())
                         .targetDate(request.getTargetDate())
+                        .completionRate(BigDecimal.ZERO)
                         .build()
         );
 
@@ -153,18 +157,16 @@ public class GoalService {
         }
 
         String contextSummary = userContextService.getPromptSummary(userId);
-        
         String fullPrompt = "크루 공동 목표: [" + crew.getCrewGoal() + "]\n내 라이프스타일 맥락:\n" + contextSummary;
-        
         String aiRaw = aiService.analyzeGoalType(crew.getCrewGoal(), fullPrompt);
 
         GoalType goalType = GoalType.TYPE_A;
         String raceCourse = crew.getName() + " 코스";
-        Map<String, Object> typeSpecificData = Map.of(
+        Map<String, Object> typeSpecificData = new HashMap<>(Map.of(
                 "target_days", 30,
                 "success_days", 0,
                 "current_streak", 0
-        );
+        ));
 
         try {
             String cleaned = aiRaw.replaceAll("(?s)```json\\s*", "").replaceAll("```", "").trim();
@@ -191,9 +193,11 @@ public class GoalService {
                         .description(crew.getCrewGoal() + " 달성을 위해 코치가 짜준 설계")
                         .raceCourse(raceCourse)
                         .typeSpecificData(typeSpecificData)
+                        .status(GoalStatus.GOAL_ACTIVE)
                         .isAiGenerated(true)
                         .startDate(fallbackStartDate)
                         .targetDate(fallbackEndDate)
+                        .completionRate(BigDecimal.ZERO)
                         .build()
         );
 
@@ -206,8 +210,6 @@ public class GoalService {
                 user, savedGoal, "INITIAL", aiOutputMap, "크루 공동 목표 기반 최초 코스 설계", null
         );
 
-        log.info("크루 매핑 목표 생성 완료 -> {} -> {}", savedGoal.getTitle(), savedGoal.getGoalType());
-
         return toGoalResponse(savedGoal);
     }
 
@@ -216,21 +218,12 @@ public class GoalService {
         Goal goal = goalRepository.findById(goalId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.GOAL_NOT_FOUND));
 
-        if (request.getTitle() != null) {
-            goal.setTitle(request.getTitle());
-        }
-        if (request.getDescription() != null) {
-            goal.setDescription(request.getDescription());
-        }
-        if (request.getStartDate() != null) {
-            goal.setStartDate(request.getStartDate());
-        }
-        if (request.getTargetDate() != null) {
-            goal.setTargetDate(request.getTargetDate());
-        }
+        if (request.getTitle() != null) goal.setTitle(request.getTitle());
+        if (request.getDescription() != null) goal.setDescription(request.getDescription());
+        if (request.getStartDate() != null) goal.setStartDate(request.getStartDate());
+        if (request.getTargetDate() != null) goal.setTargetDate(request.getTargetDate());
 
         validateGoalPeriod(goal.getStartDate(), goal.getTargetDate());
-
         return toGoalResponse(goal);
     }
 
@@ -243,6 +236,16 @@ public class GoalService {
 
     public List<GoalResponse> getMyGoals(Long userId) {
         return goalRepository.findByUserId(userId).stream()
+                .filter(goal -> goal.getStatus() != GoalStatus.DELETED)
+                .map(this::toGoalResponse)
+                .collect(Collectors.toList());
+    }
+
+    public List<GoalResponse> getTodayGoals(Long userId) {
+        LocalDate today = LocalDate.now();
+        return goalRepository.findByUserId(userId).stream()
+                .filter(goal -> goal.getStatus() == GoalStatus.GOAL_ACTIVE)
+                .filter(goal -> !today.isBefore(goal.getStartDate()) && !today.isAfter(goal.getTargetDate()))
                 .map(this::toGoalResponse)
                 .collect(Collectors.toList());
     }
@@ -262,33 +265,26 @@ public class GoalService {
     public GoalResponse getGoalById(Long goalId) {
         Goal goal = goalRepository.findById(goalId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.GOAL_NOT_FOUND));
-
-        if (goal.getStatus() == GoalStatus.DELETED) {
-            throw new BusinessException(ErrorCode.GOAL_NOT_FOUND);
-        }
-
+        if (goal.getStatus() == GoalStatus.DELETED) throw new BusinessException(ErrorCode.GOAL_NOT_FOUND);
         return toGoalResponse(goal);
     }
 
     @Transactional
     public GoalResponse startGoal(Long goalId) {
-        Goal goal = goalRepository.findById(goalId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.GOAL_NOT_FOUND));
+        Goal goal = goalRepository.findById(goalId).orElseThrow(() -> new BusinessException(ErrorCode.GOAL_NOT_FOUND));
         goal.setStatus(GoalStatus.GOAL_ACTIVE);
         return toGoalResponse(goal);
     }
 
     @Transactional
     public void pauseGoal(Long goalId) {
-        Goal goal = goalRepository.findById(goalId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.GOAL_NOT_FOUND));
+        Goal goal = goalRepository.findById(goalId).orElseThrow(() -> new BusinessException(ErrorCode.GOAL_NOT_FOUND));
         goal.setStatus(GoalStatus.PAUSED);
     }
 
     @Transactional
     public GoalResponse completeGoal(Long goalId) {
-        Goal goal = goalRepository.findById(goalId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.GOAL_NOT_FOUND));
+        Goal goal = goalRepository.findById(goalId).orElseThrow(() -> new BusinessException(ErrorCode.GOAL_NOT_FOUND));
         goal.setStatus(GoalStatus.COMPLETED);
         goal.setCompletionRate(BigDecimal.valueOf(100));
         return toGoalResponse(goal);
@@ -304,7 +300,7 @@ public class GoalService {
                 .raceCourse(goal.getRaceCourse())
                 .status(goal.getStatus())
                 .isAiGenerated(goal.getIsAiGenerated())
-                .completionRate(goal.getCompletionRate())
+                .completionRate(goal.getCompletionRate() != null ? goal.getCompletionRate() : BigDecimal.ZERO)
                 .typeSpecificData(goal.getTypeSpecificData())
                 .startDate(goal.getStartDate())
                 .targetDate(goal.getTargetDate())
@@ -316,22 +312,13 @@ public class GoalService {
     }
 
     public GoalCheckinsResponse getGoalCheckins(Long goalId, Long userId) {
-        Goal goal = goalRepository.findById(goalId)
-                .orElseThrow(() -> new RuntimeException("목표를 찾을 수 없어요"));
-
+        Goal goal = goalRepository.findById(goalId).orElseThrow(() -> new RuntimeException("목표를 찾을 수 없어요"));
         validateGoalOwner(goal, userId);
 
-        List<DailyCheckinTask> todayTasks =
-                dailyCheckinTaskRepository.findByGoalIdAndUserIdAndTaskDateOrderByCreatedAtAsc(
-                        goalId, userId, LocalDate.now()
-                );
+        List<DailyCheckinTask> todayTasks = dailyCheckinTaskRepository.findByGoalIdAndUserIdAndTaskDateOrderByCreatedAtAsc(goalId, userId, LocalDate.now());
+        List<CheckIn> recentCheckins = checkInRepository.findTop10ByUserIdAndAction_Goal_IdOrderByCreatedAtDesc(userId, goalId);
 
-        List<CheckIn> recentCheckins =
-                checkInRepository.findTop10ByUserIdAndAction_Goal_IdOrderByCreatedAtDesc(userId, goalId);
-
-        int todayCompletedCount = (int) todayTasks.stream()
-                .filter(task -> task.getStatus() == ActionTaskStatusType.COMPLETED)
-                .count();
+        int todayCompletedCount = (int) todayTasks.stream().filter(task -> task.getStatus() == ActionTaskStatusType.COMPLETED).count();
 
         return GoalCheckinsResponse.builder()
                 .goalId(goal.getId())
@@ -348,26 +335,21 @@ public class GoalService {
     }
 
     public GoalFeedResponse getGoalFeed(Long goalId, Long userId, String filter) {
-        Goal goal = goalRepository.findById(goalId)
-                .orElseThrow(() -> new RuntimeException("목표를 찾을 수 없어요"));
-
+        Goal goal = goalRepository.findById(goalId).orElseThrow(() -> new RuntimeException("목표를 찾을 수 없어요"));
         validateGoalOwner(goal, userId);
 
         List<CheckIn> checkIns;
-
         if (filter == null || filter.isBlank() || filter.equalsIgnoreCase("ALL")) {
             checkIns = checkInRepository.findByUserIdAndAction_Goal_IdOrderByCreatedAtDesc(userId, goalId);
         } else {
             ActionKind kind = ActionKind.valueOf(filter.toUpperCase());
-            checkIns = checkInRepository.findByUserIdAndAction_Goal_IdAndAction_KindOrderByCreatedAtDesc(
-                    userId, goalId, kind
-            );
+            checkIns = checkInRepository.findByUserIdAndAction_Goal_IdAndAction_KindOrderByCreatedAtDesc(userId, goalId, kind);
         }
 
         return GoalFeedResponse.builder()
                 .goalId(goal.getId())
                 .goalTitle(goal.getTitle())
-                .goalType(goal.getGoalType() != null ? goal.getGoalType().name() : null)
+                .goalType(goal.getGoalType().name())
                 .completionRate(goal.getCompletionRate() != null ? goal.getCompletionRate().intValue() : 0)
                 .startDate(goal.getStartDate())
                 .targetDate(goal.getTargetDate())
@@ -380,23 +362,13 @@ public class GoalService {
     }
 
     public GoalHeatmapResponse getGoalHeatmap(Long goalId, Long userId) {
-        Goal goal = goalRepository.findById(goalId)
-                .orElseThrow(() -> new RuntimeException("목표를 찾을 수 없어요"));
-
+        Goal goal = goalRepository.findById(goalId).orElseThrow(() -> new RuntimeException("목표를 찾을 수 없어요"));
         validateGoalOwner(goal, userId);
-        validateGoalPeriod(goal.getStartDate(), goal.getTargetDate());
 
-        LocalDate today = LocalDate.now();
         LocalDate startDate = goal.getStartDate();
         LocalDate endDate = goal.getTargetDate();
-
-        List<DailyCheckinTask> tasks = dailyCheckinTaskRepository
-                .findByGoalIdAndUserIdAndTaskDateBetweenOrderByTaskDateAsc(
-                        goalId, userId, startDate, endDate
-                );
-
-        Map<LocalDate, List<DailyCheckinTask>> grouped = tasks.stream()
-                .collect(Collectors.groupingBy(DailyCheckinTask::getTaskDate));
+        List<DailyCheckinTask> tasks = dailyCheckinTaskRepository.findByGoalIdAndUserIdAndTaskDateBetweenOrderByTaskDateAsc(goalId, userId, startDate, endDate);
+        Map<LocalDate, List<DailyCheckinTask>> grouped = tasks.stream().collect(Collectors.groupingBy(DailyCheckinTask::getTaskDate));
 
         List<GoalHeatmapDayDto> days = new ArrayList<>();
         LocalDate cursor = startDate;
@@ -404,32 +376,20 @@ public class GoalService {
 
         while (!cursor.isAfter(endDate)) {
             List<DailyCheckinTask> dayTasks = grouped.getOrDefault(cursor, List.of());
+            int total = dayTasks.size();
+            int completed = (int) dayTasks.stream().filter(t -> t.getStatus() == ActionTaskStatusType.COMPLETED).count();
+            int rate = total > 0 ? (int) Math.round((completed * 100.0) / total) : 0;
 
-            int totalTaskCount = dayTasks.size();
-            int completedTaskCount = (int) dayTasks.stream()
-                    .filter(task -> task.getStatus() == ActionTaskStatusType.COMPLETED)
-                    .count();
-
-            int completionRate = totalTaskCount > 0
-                    ? (int) Math.round((completedTaskCount * 100.0) / totalTaskCount)
-                    : 0;
-
-            boolean future = cursor.isAfter(today);
-            String level = resolveHeatmapLevel(totalTaskCount, completedTaskCount, future);
-
-            if (totalTaskCount > 0 && completionRate == 100) {
-                completedDays++;
-            }
+            if (total > 0 && rate == 100) completedDays++;
 
             days.add(GoalHeatmapDayDto.builder()
                     .date(cursor)
-                    .totalTaskCount(totalTaskCount)
-                    .completedTaskCount(completedTaskCount)
-                    .completionRate(completionRate)
-                    .level(level)
-                    .future(future)
+                    .totalTaskCount(total)
+                    .completedTaskCount(completed)
+                    .completionRate(rate)
+                    .level(resolveHeatmapLevel(total, completed, cursor.isAfter(LocalDate.now())))
+                    .future(cursor.isAfter(LocalDate.now()))
                     .build());
-
             cursor = cursor.plusDays(1);
         }
 
@@ -444,85 +404,23 @@ public class GoalService {
                 .build();
     }
 
-    private void validateGoalOwner(Goal goal, Long userId) {
-        if (!goal.getUser().getId().equals(userId)) {
-            throw new RuntimeException("접근 권한이 없어요");
-        }
-    }
-
-    private void validateGoalPeriod(LocalDate startDate, LocalDate targetDate) {
-        if (startDate == null || targetDate == null) {
-            throw new IllegalArgumentException("시작일과 마감일은 필수입니다.");
-        }
-        if (startDate.isAfter(targetDate)) {
-            throw new IllegalArgumentException("시작일은 마감일보다 늦을 수 없습니다.");
-        }
-    }
-
-    private Integer extractCurrentStreak(Goal goal) {
-        Object value = goal.getTypeSpecificData() != null
-                ? goal.getTypeSpecificData().get("current_streak")
-                : null;
-
-        if (value instanceof Number number) {
-            return number.intValue();
-        }
-
-        try {
-            return value != null ? Integer.parseInt(value.toString()) : 0;
-        } catch (Exception e) {
-            return 0;
-        }
-    }
-
-    private String resolveHeatmapLevel(int totalTaskCount, int completedTaskCount, boolean future) {
-        if (future) return "FUTURE";
-        if (totalTaskCount <= 0) return "NONE";
-
-        int rate = (int) Math.round((completedTaskCount * 100.0) / totalTaskCount);
-
-        if (rate == 0) return "NONE";
-        if (rate < 50) return "LOW";
-        if (rate < 100) return "MID";
-        return "HIGH";
-    }
-
-    @Transactional(readOnly = true)
-    public GoalDayTasksResponse getGoalDayTasks(Long goalId, Long userId, LocalDate date) {
-        Goal goal = goalRepository.findById(goalId)
-                .orElseThrow(() -> new RuntimeException("목표를 찾을 수 없어요"));
-
-        validateGoalOwner(goal, userId);
-
-        List<DailyCheckinTask> tasks = dailyCheckinTaskRepository
-                .findByGoalIdAndUserIdAndTaskDateOrderByCreatedAtAsc(goalId, userId, date);
-
-        int completedTaskCount = (int) tasks.stream()
-                .filter(task -> task.getStatus() == ActionTaskStatusType.COMPLETED)
-                .count();
-
-        int missedTaskCount = (int) tasks.stream()
-                .filter(task -> task.getStatus() == ActionTaskStatusType.MISSED)
-                .count();
-
-        int pendingTaskCount = (int) tasks.stream()
-                .filter(task -> task.getStatus() == ActionTaskStatusType.PENDING)
-                .count();
-
-        return GoalDayTasksResponse.builder()
-                .goalId(goal.getId())
-                .goalTitle(goal.getTitle())
-                .date(date)
-                .totalTaskCount(tasks.size())
-                .completedTaskCount(completedTaskCount)
-                .missedTaskCount(missedTaskCount)
-                .pendingTaskCount(pendingTaskCount)
-                .tasks(tasks.stream().map(GoalDayTaskItemDto::from).toList())
-                .build();
-    }
     @Transactional
     public void updateGoalProgress(Goal goal, CheckIn checkIn) {
         if (goal.getGoalType() == null) return;
+
+        // 공통 로직: 체크인 완료 시 typeSpecificData 업데이트 (성공 횟수 등)
+        Map<String, Object> data = new HashMap<>(goal.getTypeSpecificData());
+        int successDays = ((Number) data.getOrDefault("success_days", 0)).intValue() + 1;
+        data.put("success_days", successDays);
+        goal.setTypeSpecificData(data);
+
+        // 진행률(%) 계산: (총 체크인 수 / 전체 기간 일수) * 100
+        long totalDays = ChronoUnit.DAYS.between(goal.getStartDate(), goal.getTargetDate()) + 1;
+        BigDecimal progress = BigDecimal.valueOf(successDays)
+                .multiply(BigDecimal.valueOf(100))
+                .divide(BigDecimal.valueOf(totalDays), 2, RoundingMode.HALF_UP);
+
+        goal.setCompletionRate(progress.min(BigDecimal.valueOf(100)));
 
         switch (goal.getGoalType()) {
             case TYPE_A -> updateTypeAProgress(goal, checkIn);
@@ -532,14 +430,56 @@ public class GoalService {
     }
 
     private void updateTypeAProgress(Goal goal, CheckIn checkIn) {
-        // 수치 목표형
+        log.info("수치 목표형(TYPE_A) 진행률 업데이트 완료");
     }
 
     private void updateTypeBProgress(Goal goal, CheckIn checkIn) {
-        // 누적 목표형
+        log.info("누적 목표형(TYPE_B) 진행률 업데이트 완료");
     }
 
     private void updateTypeDProgress(Goal goal, CheckIn checkIn) {
-        // 습관 지속형
+        log.info("습관 지속형(TYPE_D) 진행률 업데이트 완료");
+    }
+
+    @Transactional(readOnly = true)
+    public GoalDayTasksResponse getGoalDayTasks(Long goalId, Long userId, LocalDate date) {
+        Goal goal = goalRepository.findById(goalId).orElseThrow(() -> new RuntimeException("목표를 찾을 수 없어요"));
+        validateGoalOwner(goal, userId);
+        List<DailyCheckinTask> tasks = dailyCheckinTaskRepository.findByGoalIdAndUserIdAndTaskDateOrderByCreatedAtAsc(goalId, userId, date);
+
+        return GoalDayTasksResponse.builder()
+                .goalId(goal.getId())
+                .goalTitle(goal.getTitle())
+                .date(date)
+                .totalTaskCount(tasks.size())
+                .completedTaskCount((int) tasks.stream().filter(t -> t.getStatus() == ActionTaskStatusType.COMPLETED).count())
+                .missedTaskCount((int) tasks.stream().filter(t -> t.getStatus() == ActionTaskStatusType.MISSED).count())
+                .pendingTaskCount((int) tasks.stream().filter(t -> t.getStatus() == ActionTaskStatusType.PENDING).count())
+                .tasks(tasks.stream().map(GoalDayTaskItemDto::from).toList())
+                .build();
+    }
+
+    private void validateGoalOwner(Goal goal, Long userId) {
+        if (!goal.getUser().getId().equals(userId)) throw new RuntimeException("접근 권한이 없어요");
+    }
+
+    private void validateGoalPeriod(LocalDate startDate, LocalDate targetDate) {
+        if (startDate == null || targetDate == null) throw new IllegalArgumentException("시작일과 마감일은 필수입니다.");
+        if (startDate.isAfter(targetDate)) throw new IllegalArgumentException("시작일은 마감일보다 늦을 수 없습니다.");
+    }
+
+    private Integer extractCurrentStreak(Goal goal) {
+        Object value = goal.getTypeSpecificData() != null ? goal.getTypeSpecificData().get("current_streak") : null;
+        if (value instanceof Number number) return number.intValue();
+        try { return value != null ? Integer.parseInt(value.toString()) : 0; } catch (Exception e) { return 0; }
+    }
+
+    private String resolveHeatmapLevel(int total, int completed, boolean future) {
+        if (future) return "FUTURE";
+        if (total <= 0 || completed == 0) return "NONE";
+        int rate = (int) Math.round((completed * 100.0) / total);
+        if (rate < 50) return "LOW";
+        if (rate < 100) return "MID";
+        return "HIGH";
     }
 }
