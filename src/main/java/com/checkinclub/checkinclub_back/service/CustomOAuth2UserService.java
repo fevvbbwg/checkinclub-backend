@@ -26,7 +26,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         String registrationId = userRequest.getClientRegistration().getRegistrationId();
         Map<String, Object> attributes = oAuth2User.getAttributes();
 
-        String email = "";
+        String email = null;
         String name = "";
         String picture = "";
 
@@ -36,13 +36,18 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
             picture = (String) attributes.get("picture");
         }
         else if ("kakao".equals(registrationId)) {
-            // 카카오는 kakao_account 내부에 계정 정보가 있고, 그 안에 profile 정보가 있음
             Map<String, Object> kakaoAccount = (Map<String, Object>) attributes.get("kakao_account");
             Map<String, Object> kakaoProfile = (Map<String, Object>) kakaoAccount.get("profile");
 
             email = (String) kakaoAccount.get("email");
             name = (String) kakaoProfile.get("nickname");
             picture = (String) kakaoProfile.get("profile_image_url");
+
+            // [핵심 추가] 이메일이 없는 경우 DB 에러를 방지하기 위한 가공
+            if (email == null || email.isEmpty()) {
+                // 카카오 고유 ID값을 사용하여 임시 이메일 생성
+                email = "kakao_" + attributes.get("id") + "@kakao.com";
+            }
         }
 
         saveOrUpdate(email, name, picture);
@@ -51,16 +56,17 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
     }
 
     private void saveOrUpdate(String email, String name, String picture) {
-        // 이미 가입된 이메일인지 확인 후 업데이트 또는 신규 저장
         userRepository.findByEmail(email)
                 .map(entity -> {
+                    // 기존 사용자가 있으면 정보 업데이트
                     entity.setNickname(name);
                     entity.setProfileImageUrl(picture);
-                    return entity;
+                    return entity; // @Transactional이 있어서 save 호출 안 해도 자동 업데이트(Dirty Checking)
                 })
                 .orElseGet(() -> {
+                    // 신규 사용자 저장
                     User newUser = User.builder()
-                            .username(email)
+                            .username(email) // username도 email로 설정
                             .email(email)
                             .nickname(name)
                             .passwordHash("OAUTH_USER")

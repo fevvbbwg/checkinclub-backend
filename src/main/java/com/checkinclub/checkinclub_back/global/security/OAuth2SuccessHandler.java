@@ -58,54 +58,63 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response, Authentication authentication) throws IOException {
         OAuth2User oAuth2User = (OAuth2User) authentication.getPrincipal();
+        Map<String, Object> attributes = oAuth2User.getAttributes();
+
         String extractedEmail = null;
-        String nickname = "신규 레이서"; // 기본 닉네임 설정
+        String nickname = "신규 레이서";
 
-        // 1. 서비스 제공자별 정보 추출 (이메일 및 닉네임)
-        if (oAuth2User.getAttributes().containsKey("email")) {
-            extractedEmail = oAuth2User.getAttribute("email");
-            // 구글 등은 "name" 키를 사용하므로 안전하게 처리
-            nickname = oAuth2User.getAttribute("name") != null ? oAuth2User.getAttribute("name") : "구글 레이서";
-        } else if (oAuth2User.getAttributes().containsKey("kakao_account")) {
-            Map<String, Object> kakaoAccount = (Map<String, Object>) oAuth2User.getAttribute("kakao_account");
-            if (kakaoAccount != null) {
-                extractedEmail = (String) kakaoAccount.get("email");
+        // 1. 서비스 제공자 구분
+        // 카카오는 attributes에 "kakao_account"가 있음
+        if (attributes.containsKey("kakao_account")) {
+            Map<String, Object> kakaoAccount = (Map<String, Object>) attributes.get("kakao_account");
+            extractedEmail = (String) kakaoAccount.get("email");
 
-                // 카카오 닉네임 추출
-                Map<String, Object> profile = (Map<String, Object>) kakaoAccount.get("profile");
-                if (profile != null) {
-                    nickname = (String) profile.get("nickname");
-                }
+            Map<String, Object> profile = (Map<String, Object>) kakaoAccount.get("profile");
+            if (profile != null) {
+                nickname = (String) profile.get("nickname");
             }
+
+            // [수정] 이메일이 없는 경우 임시 이메일 생성
+            if (extractedEmail == null || extractedEmail.isEmpty()) {
+                extractedEmail = "kakao_" + attributes.get("id") + "@kakao.com";
+            }
+        } else {
+            // 구글 등 일반적인 경우
+            extractedEmail = (String) attributes.get("email");
+            nickname = (String) attributes.getOrDefault("name", "레이서");
         }
 
+        // 만약 여기까지 왔는데도 이메일이 없다면 최후의 수단으로 ID 사용
         if (extractedEmail == null) {
-            throw new IllegalArgumentException("이메일 정보를 가져올 수 없습니다.");
+            extractedEmail = "user_" + attributes.getOrDefault("sub", attributes.getOrDefault("id", "unknown")) + "@social.com";
         }
 
         final String targetEmail = extractedEmail;
         final String finalNickname = nickname;
 
-        // OAuth2SuccessHandler.java 내부의 신규 유저 생성 부분
+        // 2. 유저 조회 및 저장 (이미 UserService에서 저장했을 것이므로 findByEmail이 성공할 확률이 높음)
         User user = userRepository.findByEmail(targetEmail)
                 .orElseGet(() -> {
                     User newUser = User.builder()
                             .email(targetEmail)
                             .username(targetEmail)
-                            .nickname(finalNickname != null ? finalNickname : "신규 레이서") // 닉네임 누락 방지
+                            .nickname(finalNickname)
                             .passwordHash("SOCIAL_LOGIN")
-                            .role("USER")
+                            .role("ROLE_USER") // Spring Security 관례상 ROLE_ 붙여주는 것이 좋습니다.
                             .build();
                     return userRepository.save(newUser);
                 });
 
-        // 3. JWT 토큰 생성 및 리다이렉트 (기존과 동일)
+        // 3. JWT 토큰 생성
         String accessToken = jwtTokenProvider.createToken(
                 user.getUsername(),
                 user.getId(),
                 user.getRole()
         );
 
+        // 4. 리다이렉트 URL 설정
+        // 구글 로그인이 안 되는 것처럼 보이는 이유는 "exp:http://..." 형식이 브라우저에서 올바르지 않기 때문일 수 있습니다.
+        // Expo Go 앱으로 보낼 때는 "exp://localhost:8081" 형식을 사용합니다.
         String targetUrl = UriComponentsBuilder.fromUriString("http://localhost:8081/main/MainScreen")
                 .queryParam("token", accessToken)
                 .build().toUriString();
