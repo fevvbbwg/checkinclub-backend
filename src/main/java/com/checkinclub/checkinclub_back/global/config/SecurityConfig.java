@@ -58,8 +58,8 @@ public class SecurityConfig {
                         .requestMatchers("/users", "/users/**").permitAll()
                         .requestMatchers("/actions", "/actions/**").permitAll()
                         .requestMatchers("/goals", "/goals/**").permitAll()
-                        .requestMatchers("/home", "/home/**").permitAll()
-
+                        //.requestMatchers("/home", "/home/**").permitAll()
+                        .requestMatchers("/home", "/home/**").authenticated()
                         // 그 외 요청은 인증 필요
                         .anyRequest().authenticated()
                 )
@@ -77,7 +77,7 @@ public class SecurityConfig {
         return http.build();
     }
 
-    // 5. CORS 상세 설정 Bean
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
@@ -87,6 +87,9 @@ public class SecurityConfig {
         configuration.setAllowedOriginPatterns(Arrays.asList("*"));
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(Arrays.asList("*"));
+
+        configuration.setExposedHeaders(Arrays.asList("Authorization"));
+
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

@@ -84,7 +84,6 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
             nickname = (String) attributes.getOrDefault("name", "레이서");
         }
 
-        // 만약 여기까지 왔는데도 이메일이 없다면 최후의 수단으로 ID 사용
         if (extractedEmail == null) {
             extractedEmail = "user_" + attributes.getOrDefault("sub", attributes.getOrDefault("id", "unknown")) + "@social.com";
         }
@@ -92,7 +91,7 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
         final String targetEmail = extractedEmail;
         final String finalNickname = nickname;
 
-        // 2. 유저 조회 및 저장 (이미 UserService에서 저장했을 것이므로 findByEmail이 성공할 확률이 높음)
+        // 2. 유저 조회 및 저장
         User user = userRepository.findByEmail(targetEmail)
                 .orElseGet(() -> {
                     User newUser = User.builder()
@@ -100,7 +99,7 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
                             .username(targetEmail)
                             .nickname(finalNickname)
                             .passwordHash("SOCIAL_LOGIN")
-                            .role("ROLE_USER") // Spring Security 관례상 ROLE_ 붙여주는 것이 좋습니다.
+                            .role("ROLE_USER")
                             .build();
                     return userRepository.save(newUser);
                 });
@@ -113,9 +112,8 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
         );
 
         // 4. 리다이렉트 URL 설정
-        // 구글 로그인이 안 되는 것처럼 보이는 이유는 "exp:http://..." 형식이 브라우저에서 올바르지 않기 때문일 수 있습니다.
-        // Expo Go 앱으로 보낼 때는 "exp://localhost:8081" 형식을 사용합니다.
-        String targetUrl = UriComponentsBuilder.fromUriString("http://localhost:8081/main/MainScreen")
+
+        String targetUrl = UriComponentsBuilder.fromUriString("exp://10.0.2.2:8081")
                 .queryParam("token", accessToken)
                 .build().toUriString();
 
