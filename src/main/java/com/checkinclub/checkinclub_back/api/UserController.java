@@ -6,6 +6,7 @@ import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.LoginRe
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.SignupRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.FindIdResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.FindPasswordResponse;
+import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.LogoutResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.UserResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.service.UserService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
@@ -48,5 +49,10 @@ public class UserController {
     @GetMapping("/test")
     public ResponseEntity<String> test() {
         return ResponseEntity.ok("인증된 사용자만 접근 가능합니다.");
+    }
+
+    @PostMapping("/logout")
+    public ApiResponse<LogoutResponse> logout() {
+        return ApiResponse.success(new LogoutResponse(true), "로그아웃이 완료되었습니다.");
     }
 }
