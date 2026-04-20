@@ -31,6 +31,7 @@ spring:
 jwt:
   secret: VlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9y
   expiration-ms: 86400000
+  refresh-token-expiration: 1209600000
 
 file:
   upload-dir: uploads/local
