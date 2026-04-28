@@ -14,6 +14,7 @@ import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.Daily
 import com.checkinclub.checkinclub_back.domain.personal.checkin.service.DailyCheckinTaskService;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
+import com.checkinclub.checkinclub_back.infra.notification.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -37,6 +38,7 @@ public class DailyRaceScheduler {
     private final DelayedRaceTaskRepository delayedRaceTaskRepository;
     private final AIInterventionService aiInterventionService;
     private final DailyCheckinTaskService dailyCheckinTaskService;
+    private final NotificationService notificationService;
 
     /**
      * 00:01
@@ -189,6 +191,12 @@ public class DailyRaceScheduler {
                     todayTaskCount,
                     user.getCurrentStreak()
             );
+            notificationService.send(
+                    user.getPushToken(),
+                    "오늘 레이스를 달려볼까요?",
+                    "오늘 체크인 " + todayTaskCount + "개가 기다리고 있어요 🔥 " + user.getCurrentStreak() + "일 연속 중!",
+                    "/main/MainScreen"
+            );
             briefingCount++;
         }
 
@@ -223,6 +231,12 @@ public class DailyRaceScheduler {
                 log.info("피트인 경고 → {} | 오늘 아직 체크인 없음 | 에너지 {}",
                         user.getUsername(),
                         user.getEnergy()
+                );
+                notificationService.send(
+                        user.getPushToken(),
+                        "오늘 체크인을 아직 안 했어요",
+                        "자기 전에 딱 한 번만 완료 꾹! 눌러볼까요?",
+                        "/main/MainScreen"
                 );
                 warningCount++;
             }
