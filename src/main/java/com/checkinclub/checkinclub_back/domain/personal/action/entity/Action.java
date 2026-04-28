@@ -29,6 +29,15 @@ public class Action extends BaseEntity {
     @Column(name = "action_id")
     private Long id;
 
+    @Column(name = "sequence_order")
+    private Integer sequenceOrder;
+
+    @Column(name = "milestone_name", length = 100)
+    private String milestoneName;
+
+    @Column(columnDefinition = "TEXT")
+    private String rationale;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "goal_id", nullable = false)
     private Goal goal;
@@ -52,6 +61,9 @@ public class Action extends BaseEntity {
 
     @Column(name = "replaced_action_id")
     private Long replacedActionId;
+
+    @Column(name = "candidate_group_id")
+    private Long candidateGroupId;
 
     @Column(name = "verification_method", nullable = false, length = 30)
     @Builder.Default

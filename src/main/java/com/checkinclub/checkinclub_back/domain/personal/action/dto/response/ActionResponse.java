@@ -30,6 +30,9 @@ public class ActionResponse {
     private ActionStatus status;
     private LocalDateTime createdAt;
     private ActionKind kind;
+    private Integer sequenceOrder;
+    private String milestoneName;
+    private String rationale;
 
     public static ActionResponse from(Action action) {
         return ActionResponse.builder()
@@ -50,6 +53,9 @@ public class ActionResponse {
                 .status(action.getStatus())
                 .createdAt(action.getCreatedAt())
                 .kind(action.getKind())
+                .sequenceOrder(action.getSequenceOrder())
+                .milestoneName(action.getMilestoneName())
+                .rationale(action.getRationale())
                 .build();
     }
 }

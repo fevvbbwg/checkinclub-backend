@@ -99,7 +99,7 @@ public class OllamaAIService {
     //액션 생성
     public String generateActions(String goalTitle, String goalType, String typeDataJson, String userContext) {
         String prompt = String.format("""
-            목표에 맞는 구체적인 행동(액션) 2~3개를 설계해주세요.
+            사용자의 목표를 달성하기 위한 전문적인 '레이싱 코스'를 3단계로 설계해주세요.
             반드시 JSON만 응답하세요. 마크다운 없이 순수 JSON만.
 
             목표: "%s"
@@ -111,41 +111,134 @@ public class OllamaAIService {
             {
               "actions": [
                 {
+                  "sequenceOrder": 1,
+                  "milestoneName": "스타트 라인 (Warm-up)",
+                  "title": "액션명",
+                  "description": "액션 설명",
+                  "rationale": "이 단계가 목표 달성에 필요한 이유",
+                  "verificationGuide": "인증 방법 (예: 완료 버튼, 체크박스 등 명확한 기준)",
+                  "recurrenceRule": "DAILY",
+                  "difficultyLevel": 1,
+                  "kind": "EXECUTION"
+                },
+                {
+                  "sequenceOrder": 2,
+                  "milestoneName": "가속 구간 (Main Sprint)",
                   "title": "액션명",
                   "description": "설명",
+                  "rationale": "본격적인 성과를 내기 위한 이유",
                   "verificationGuide": "인증 방법",
                   "recurrenceRule": "DAILY",
-                  "difficultyLevel": 1~5,
-                  "kind": "EXECUTION 또는 MEASUREMENT"
+                  "difficultyLevel": 3,
+                  "kind": "EXECUTION"
+                },
+                {
+                  "sequenceOrder": 3,
+                  "milestoneName": "결승선 체크 (Checkpoint)",
+                  "title": "오늘의 성과 기록",
+                  "description": "실제 수치를 측정하여 결승선까지의 거리를 업데이트합니다.",
+                  "rationale": "객관적인 지표로 성장을 확인하기 위함",
+                  "verificationGuide": "수치 입력 (반드시 숫자로 측정이 가능해야 함)",
+                  "recurrenceRule": "DAILY",
+                  "difficultyLevel": 1,
+                  "kind": "MEASUREMENT"
                 }
               ]
             }
 
              필수 규칙:
+            - 무조건 3개의 액션으로 구성된 하나의 '코스'를 설계할 것
+            - [노력 기반(EXECUTION) 액션의 객관성]: 1단계, 2단계는 사용자의 '노력'을 담은 행동(EXECUTION)이어야 합니다. "열심히 하기" 같이 모호한 표현은 절대 불가하며, "스쿼트 20개 하기", "책 10페이지 읽기" 처럼 행동 자체가 구체적이고 객관적으로 달성 여부를 판단할 수 있어야 합니다.
+            - 1단계(EXECUTION): 엔진 예열을 위한 아주 쉽고 작은 행동 (예: 운동복 입고 사진 찍기, 책상에 5분 앉아있기)
+            - 2단계(EXECUTION): 목표 달성에 직접적인 영향을 주는 핵심 행동 (예: 런닝머신 30분 달리기, 5km 걷기)
+            - [측정 기반(MEASUREMENT) 액션의 객관성]: 3단계는 목표를 향한 성과를 '측정'하는 포인트(MEASUREMENT)입니다. 노력의 결과를 보여주는 명확한 '수치 기록'이어야만 합니다. 
+            - 3단계(MEASUREMENT): 목표 달성 수치를 확인하는 '체크포인트'. 반드시 숫자를 입력할 수 있는 형태여야 함 (예: 아침 공복 체중 측정하기 71.5kg, 모의고사 점수 기록하기 85점)
             - 모든 액션은 반드시 DAILY (매일 인증)
-            - recurrenceRule은 항상 DAILY 고정
-            - MEASUREMENT 액션도 매일 인증 가능한 형태로 설계
-            - EXECUTION: 노력 행동 (걷기, 식단 기록)
-            - MEASUREMENT: 매일 결과 확인 (얼마나 목표에 가까워지고 있는지를 측정하는 행동 예)매일 체중 기록, 매일 공부 시간 기록)
-            - MEASUREMENT 액션 최소 1개 필수 포함
-            - 전체 액션 수는 2~3개
-            - 모두 매일 할 수 있는 현실적인 행동
-            - 레이싱 컨셉 유지
-            - 한국어로만
+            - 레이싱 도구/용어를 적절히 섞어 몰입감을 줄 것 (예: 엔진, 트랙, 피트인, 스퍼트)
+            - 한국어로만 응답
             - JSON만 출력 (``` 금지)
-            
-            무조건 지켜주세요 !
-            1.	모든 액션은 매일 체크인 가능한 행동이어야 한다
-            2.	모든 액션은 오늘 했는지/안 했는지 판단 가능해야 한다
-            3.	행동은 작고 현실적이어야 한다
-            4.	측정형 액션도 매일 기록 가능한 형태여야 한다
-            5.	“주 3회”, “주 2회”, “주간”, “월간” 표현 금지
-            6.	하나의 Goal당 액션 수는 2~3개 제한
+            """, goalTitle, goalType, typeDataJson, userContext);
 
-            예시 (다이어트):
-            EXECUTION: "매일 30분 걷기" → 걷기 완료 사진
-            EXECUTION: "저녁 식단 기록" → 식단 사진 1장
-            MEASUREMENT: "매일 체중 기록" → 체중 수치 입력
+        return callAi(prompt);
+    }
+
+    // 액션 후보 3세트 생성
+    public String generateMultipleActionSets(String goalTitle, String goalType, String typeDataJson, String userContext) {
+        String prompt = String.format("""
+            사용자의 목표를 달성하기 위한 '레이싱 코스' 후보 3가지를 설계해주세요.
+            반드시 JSON만 응답하세요. 마크다운 없이 순수 JSON만.
+
+            목표: "%s"
+            목표 타입: %s
+            목표 데이터: %s
+            사용자 상황: %s
+
+            응답 형식:
+            {
+              "candidateSets": [
+                {
+                  "setIndex": 1,
+                  "theme": "코스 테마명 (예: 가벼운 스타트 코스)",
+                  "description": "이 코스의 특징 한 줄 설명",
+                  "actions": [
+                    {
+                      "sequenceOrder": 1,
+                      "milestoneName": "스타트 라인 (Warm-up)",
+                      "title": "액션명",
+                      "description": "액션 설명",
+                      "rationale": "이 단계가 목표 달성에 필요한 이유",
+                      "verificationGuide": "인증 방법",
+                      "recurrenceRule": "DAILY",
+                      "difficultyLevel": 1,
+                      "kind": "EXECUTION"
+                    },
+                    {
+                      "sequenceOrder": 2,
+                      "milestoneName": "가속 구간 (Main Sprint)",
+                      "title": "액션명",
+                      "description": "설명",
+                      "rationale": "본격적인 성과를 내기 위한 이유",
+                      "verificationGuide": "인증 방법",
+                      "recurrenceRule": "DAILY",
+                      "difficultyLevel": 3,
+                      "kind": "EXECUTION"
+                    },
+                    {
+                      "sequenceOrder": 3,
+                      "milestoneName": "결승선 체크 (Checkpoint)",
+                      "title": "오늘의 성과 기록",
+                      "description": "실제 수치를 측정하여 결승선까지의 거리를 업데이트합니다.",
+                      "rationale": "객관적인 지표로 성장을 확인하기 위함",
+                      "verificationGuide": "수치 입력",
+                      "recurrenceRule": "DAILY",
+                      "difficultyLevel": 1,
+                      "kind": "MEASUREMENT"
+                    }
+                  ]
+                },
+                {
+                  "setIndex": 2,
+                  "theme": "두 번째 코스 테마",
+                  "description": "두 번째 코스 특징",
+                  "actions": [ /* 동일 구조 */ ]
+                },
+                {
+                  "setIndex": 3,
+                  "theme": "세 번째 코스 테마",
+                  "description": "세 번째 코스 특징",
+                  "actions": [ /* 동일 구조 */ ]
+                }
+              ]
+            }
+
+            필수 규칙:
+            - 3가지 코스는 서로 다른 접근 방식으로 구성 (예: 강도 낮음/중간/높음, 아침형/저녁형, 혼자/도구활용 등)
+            - 각 코스는 반드시 3개 액션 (EXECUTION x2 + MEASUREMENT x1)
+            - EXECUTION 액션은 구체적이고 객관적인 행동 (모호한 표현 금지)
+            - 1단계: 쉬운 워밍업, 2단계: 핵심 행동, 3단계: 수치 측정
+            - 모든 액션은 DAILY
+            - 한국어로만 응답
+            - JSON만 출력 (``` 금지)
             """, goalTitle, goalType, typeDataJson, userContext);
 
         return callAi(prompt);
@@ -271,7 +364,7 @@ public class OllamaAIService {
               "newActionDescription": "새 액션 설명",
               "newVerificationGuide": "인증 방법",
               "newRecurrenceRule": "DAILY",
-              "newDifficultyLevel": 1~3,
+              "newDifficultyLevel": 1,
               "kind": "EXECUTION 또는 MEASUREMENT",
               "aiReasoning": "왜 이렇게 바꿨는지 (이전 설계와 비교해서)",
               "expectedSuccessRate": 70
@@ -280,18 +373,17 @@ public class OllamaAIService {
         }
 
         재설계 규칙:
+        - 레이서의 에너지가 낮으므로, 기존보다 훨씬 달성하기 쉬운 '완만한 코스'로 재구성할 것
         - 이전 설계 기록을 반드시 참고해서 같은 실수 반복 금지
         - 사용자 힘든 시간대 피해서 설계
-        - 기존 목표 방향성은 유지
-        - 기존 액션보다 확실히 쉽고 작게
-        - 난이도 반드시 1~3
-        - 측정형(MEASUREMENT) 액션 최소 1개 포함
+        - 기존 목표 방향성은 유지하되, 액션은 아주 작고 현실적인 '베이비 스텝'으로
+        - 난이도 반드시 1~2 수준으로 대폭 하향
+        - [객관적 행동 제한 (매우 중요)]: "조금씩 하기", "노력하기" 등의 추상적인 단어 사용을 엄격히 금지합니다. 단 1분을 하더라도 "1분 동안 명상하기" 처럼 사용자가 O/X 또는 숫자 입력으로 달성 여부를 명확히 판단할 수 있는 행동만 작성하세요.
+        - 측정형(MEASUREMENT) 액션 1개 반드시 포함하여 결승선 진척도를 기록하게 할 것. 이는 무조건 측정이 가능한 숫자 단위를 수반해야 함 (예: "매일 체중 측정(Checkpoint)").
+        - 나머지 재설계 액션은 노력형(EXECUTION)으로 구성하며, O/X로 확인 가능한 명확한 행동 규칙(예: "모닝콜 즉시 1번만 끄기", "스쿼트 5개 기록하기")을 가질 것.
         - 모든 액션은 DAILY (매일 인증 가능)
-        - MEASUREMENT도 매일 할 수 있게 설계
-          예: "주 2회 체중 측정" → "매일 체중 기록"
-        - MEASUREMENT 최소 1개 필수
-        - 레이싱 컨셉 유지
-        - 한국어로만
+        - 레이싱 컨셉 언어 유지 (예: 피트인 후 재정비, 코스 수정, 페이스 조절)
+        - 한국어로만 응답
         - JSON만 출력 (``` 금지)
         """,
                 username,
@@ -349,6 +441,62 @@ public class OllamaAIService {
 
     public String generateRecommendations(Goal goal, String mode, Long taskId, String reason) {
         String prompt = buildRecommendationPrompt(goal, mode, taskId, reason);
+        return callAi(prompt);
+    }
+
+    public String generateRaceReport(
+            String goalTitle,
+            String goalType,
+            String startDate,
+            String targetDate,
+            int totalDays,
+            double finalCompletionRate,
+            int successfulCheckins,
+            int totalCheckins,
+            int longestStreak,
+            int aiRedesignCount,
+            List<String> failureSummaries
+    ) {
+        String failureSummaryText = failureSummaries.isEmpty()
+                ? "없음"
+                : String.join("\n- ", failureSummaries);
+
+        String prompt = String.format("""
+                너는 목표 달성 코치 AI야. 사용자의 레이스(목표 기간) 데이터를 분석해서
+                사후 보고서를 작성해줘. 한국어로, 따뜻하고 구체적으로 작성해.
+                반드시 JSON만 응답하세요. 마크다운 없이 순수 JSON만.
+
+                [데이터]
+                - 목표: %s (%s)
+                - 기간: %s ~ %s (%d일)
+                - 최종 달성률: %.1f%%
+                - 체크인 성공/전체: %d/%d
+                - 최장 연속: %d일
+                - AI 재설계 횟수: %d회
+                - 실패 구간 요약:
+                - %s
+
+                [출력 형식 - JSON]
+                {
+                  "topFailureReasons": ["실패 원인 1 (1문장)", "실패 원인 2 (1문장)"],
+                  "nextActionRecommendation": "다음 레이스를 위한 구체적인 전략 (2~3문장)",
+                  "encouragementMessage": "격려 메시지 (1~2문장, 따뜻하게)"
+                }
+
+                규칙:
+                - topFailureReasons는 1~2개
+                - 한국어로만 응답
+                - JSON만 출력 (``` 금지)
+                """,
+                goalTitle, goalType,
+                startDate, targetDate, totalDays,
+                finalCompletionRate,
+                successfulCheckins, totalCheckins,
+                longestStreak,
+                aiRedesignCount,
+                failureSummaryText
+        );
+
         return callAi(prompt);
     }
     /*

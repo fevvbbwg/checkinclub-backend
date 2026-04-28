@@ -19,6 +19,9 @@ public class ActionDetailResponse {
     private String recurrenceRule;
     private Integer difficultyLevel;
     private String status;
+    private Integer sequenceOrder;
+    private String milestoneName;
+    private String rationale;
     private Integer currentStreak;
     private Integer successfulCheckins;
     private Integer totalCheckins;
