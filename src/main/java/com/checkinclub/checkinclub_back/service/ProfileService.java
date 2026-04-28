@@ -47,11 +47,18 @@ public class ProfileService {
 
     @Transactional
     public void updateProfile(Long memberId, ProfileUpdateDto updateDto) {
-        Profile profile = profileRepository.findByMemberId(memberId)
-                .orElseThrow(() -> new RuntimeException("프로필을 찾을 수 없습니다."));
+        User user = userRepository.findById(memberId)
+                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
 
-        if (updateDto.getUserHandle() != null) profile.setUserHandle(updateDto.getUserHandle());
-        if (updateDto.getVehicleName() != null) profile.setVehicleName(updateDto.getVehicleName());
+        if (updateDto.getNickname() != null) user.setNickname(updateDto.getNickname());
+        if (updateDto.getProfileImageUrl() != null) user.setProfileImageUrl(updateDto.getProfileImageUrl());
+
+        if (updateDto.getUserHandle() != null || updateDto.getVehicleName() != null) {
+            profileRepository.findByMemberId(memberId).ifPresent(profile -> {
+                if (updateDto.getUserHandle() != null) profile.setUserHandle(updateDto.getUserHandle());
+                if (updateDto.getVehicleName() != null) profile.setVehicleName(updateDto.getVehicleName());
+            });
+        }
     }
 
     @Transactional

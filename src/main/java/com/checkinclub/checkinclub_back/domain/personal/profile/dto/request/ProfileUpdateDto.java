@@ -6,6 +6,8 @@ import lombok.Setter;
 @Getter
 @Setter
 public class ProfileUpdateDto {
+    private String nickname;
+    private String profileImageUrl;
     private String userHandle;
     private String vehicleName;
 }
