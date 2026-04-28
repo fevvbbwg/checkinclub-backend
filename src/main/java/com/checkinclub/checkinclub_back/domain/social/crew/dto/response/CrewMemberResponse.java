@@ -16,6 +16,7 @@ public class CrewMemberResponse {
     private String profileImageUrl;
     private MemberRole role;
     private LocalDateTime joinedAt;
+    private java.util.List<MemberActionSummary> courseActions;
 
     public static CrewMemberResponse from(CrewMember member) {
         return CrewMemberResponse.builder()
@@ -25,6 +26,13 @@ public class CrewMemberResponse {
                 .profileImageUrl(member.getUser().getProfileImageUrl())
                 .role(member.getRole())
                 .joinedAt(member.getJoinedAt())
+                .courseActions(new java.util.ArrayList<>())
                 .build();
+    }
+
+    public static CrewMemberResponse from(CrewMember member, java.util.List<MemberActionSummary> actions) {
+        CrewMemberResponse response = from(member);
+        response.courseActions = actions;
+        return response;
     }
 }

@@ -9,6 +9,10 @@ import java.util.List;
 public interface CrewRepository extends JpaRepository<Crew, Long> {
 
     List<Crew> findByCreatorIdOrderByCreatedAtDesc(Long creatorId);
-    
+
     List<Crew> findByStatus(CrewStatus status);
+
+    List<Crew> findAllByOrderByCreatedAtDesc();
+
+    List<Crew> findByTrackThemeOrderByCreatedAtDesc(String trackTheme);
 }

@@ -21,6 +21,7 @@ import com.checkinclub.checkinclub_back.domain.social.crew.repository.CrewReposi
 import com.checkinclub.checkinclub_back.domain.social.crewInvite.entity.CrewInvite;
 import com.checkinclub.checkinclub_back.domain.social.crewInvite.enums.InviteStatus;
 import com.checkinclub.checkinclub_back.domain.social.crewInvite.repository.CrewInviteRepository;
+import com.checkinclub.checkinclub_back.domain.social.crewNotice.repository.CrewNoticeRepository;
 import com.checkinclub.checkinclub_back.domain.social.feed.repository.FeedRepository;
 import com.checkinclub.checkinclub_back.domain.social.ranking.repository.RankingRepository;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.checkinclub.checkinclub_back.domain.personal.activityLog.service.ActivityLogService;
 import com.checkinclub.checkinclub_back.domain.personal.activityLog.enums.ActivityType;
+import com.checkinclub.checkinclub_back.infra.image.UnsplashImageService;
 import java.util.Map;
 
 import java.time.LocalDateTime;
@@ -45,9 +47,19 @@ public class CrewCommandService {
     private final UserRepository userRepository;
     private final ActivityLogService activityLogService;
     private final GoalService goalService;
+    private final UnsplashImageService unsplashImageService;
+    private final CrewNoticeRepository crewNoticeRepository;
 
     public CrewCreateResponse createCrew(Long userId, CrewCreateRequest request) {
         User creator = getUser(userId);
+
+        String coverImageUrl = request.getCoverImageUrl();
+        if (coverImageUrl == null || coverImageUrl.isBlank()) {
+            String keyword = request.getCrewGoal() != null && !request.getCrewGoal().isBlank()
+                    ? request.getCrewGoal()
+                    : request.getName();
+            coverImageUrl = unsplashImageService.fetchImageByKeyword(keyword);
+        }
 
         Crew crew = crewRepository.save(Crew.builder()
                 .creator(creator)
@@ -55,7 +67,7 @@ public class CrewCommandService {
                 .name(request.getName())
                 .description(request.getDescription())
                 .trackTheme(request.getTrackTheme())
-                .coverImageUrl(request.getCoverImageUrl())
+                .coverImageUrl(coverImageUrl)
                 .isPublic(Boolean.TRUE.equals(request.getIsPublic()))
                 .maxMembers(request.getMaxMembers() != null ? request.getMaxMembers() : 50)
                 .currentMembersCount(1)
@@ -123,6 +135,8 @@ public class CrewCommandService {
         crew.incrementMemberCount();
         invite.setStatus(InviteStatus.ACCEPTED);
 
+        goalService.createCrewGoal(userId, crew, null);
+
         return CrewJoinResponse.builder()
                 .crewId(crew.getId())
                 .crewName(crew.getName())
@@ -152,9 +166,7 @@ public class CrewCommandService {
                 .build());
         crew.incrementMemberCount();
 
-        if (request != null && request.getSurvey() != null) {
-            goalService.createCrewGoal(userId, crew, request.getSurvey());
-        }
+        goalService.createCrewGoal(userId, crew, request != null ? request.getSurvey() : null);
 
         activityLogService.logActivity(user, ActivityType.CREW_JOIN, Map.of(
                 "crewId", crew.getId(),
@@ -218,6 +230,7 @@ public class CrewCommandService {
 
         feedRepository.detachCrewByCrewId(crewId);
         rankingRepository.deleteByCrewId(crewId);
+        crewNoticeRepository.deleteByCrewId(crewId);
         crewInviteRepository.deleteByCrewId(crewId);
         crewMemberRepository.deleteByWorkspaceId(crewId);
         crewRepository.delete(crew);
