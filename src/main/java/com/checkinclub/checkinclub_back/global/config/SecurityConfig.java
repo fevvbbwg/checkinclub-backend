@@ -64,6 +64,9 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
                 )
                 . oauth2Login(oauth2 -> oauth2
+                .authorizationEndpoint(authorization -> authorization
+                        .baseUri("/oauth2/authorization")
+                )
                 .userInfoEndpoint(userInfo -> userInfo
                         .userService(customOAuth2UserService)
                 )
@@ -85,7 +88,7 @@ public class SecurityConfig {
         // 모든 도메인에서의 요청 허용 (캡스톤 프로젝트 테스트용)
         // Credentials가 true일 때는 AllowedOriginPatterns를 사용해야 함
         configuration.setAllowedOriginPatterns(Arrays.asList("*"));
-        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(Arrays.asList("*"));
 
         configuration.setExposedHeaders(Arrays.asList("Authorization"));

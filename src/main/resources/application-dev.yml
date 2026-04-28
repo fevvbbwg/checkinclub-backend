@@ -42,3 +42,6 @@ logging:
   level:
     root: info
     com.youngseo: debug
+
+unsplash:
+  access-key: ${UNSPLASH_ACCESS_KEY:}

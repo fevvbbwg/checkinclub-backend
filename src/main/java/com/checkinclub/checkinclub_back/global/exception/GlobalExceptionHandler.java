@@ -91,8 +91,14 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ApiResponse<Void>> handleResponseStatusException(ResponseStatusException e) {
+        int statusCode = e.getStatusCode().value();
+        ApiResponse<Void> response = ApiResponse.<Void>builder()
+                .success(false)
+                .status(statusCode)
+                .message(e.getReason())
+                .build();
         return ResponseEntity
                 .status(e.getStatusCode())
-                .body(ApiResponse.error(e.getReason()));
+                .body(response);
     }
 }
