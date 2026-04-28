@@ -1,11 +1,15 @@
 package com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response;
 
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckIn;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 @Getter
 @Setter
@@ -15,6 +19,9 @@ import java.time.LocalDateTime;
 public class CheckInFeedResponse {
 
     private Long checkInId;
+    private Long userId;
+    private String nickname;
+    private String profileImageUrl;
     private Long taskId;
     private Long actionId;
     private Long goalId;
@@ -33,9 +40,19 @@ public class CheckInFeedResponse {
     private BigDecimal valueReported;
     private Long distanceEarned;
 
+    private Map<String, Integer> reactionCounts;
+    private List<String> myReactions;
+
+    private int likeCount;
+    @JsonProperty("isLikedByMe")
+    private boolean isLikedByMe;
+
     public static CheckInFeedResponse from(CheckIn checkIn) {
         return CheckInFeedResponse.builder()
                 .checkInId(checkIn.getId())
+                .userId(checkIn.getUser() != null ? checkIn.getUser().getId() : null)
+                .nickname(checkIn.getUser() != null ? checkIn.getUser().getNickname() : null)
+                .profileImageUrl(checkIn.getUser() != null ? checkIn.getUser().getProfileImageUrl() : null)
                 .taskId(checkIn.getTask() != null ? checkIn.getTask().getId() : null)
                 .actionId(checkIn.getAction() != null ? checkIn.getAction().getId() : null)
                 .goalId(
@@ -64,6 +81,8 @@ public class CheckInFeedResponse {
                 .status(checkIn.getStatus() != null ? checkIn.getStatus().name() : null)
                 .valueReported(checkIn.getValueReported())
                 .distanceEarned(checkIn.getDistanceEarned())
+                .reactionCounts(Collections.emptyMap())
+                .myReactions(Collections.emptyList())
                 .build();
     }
 }

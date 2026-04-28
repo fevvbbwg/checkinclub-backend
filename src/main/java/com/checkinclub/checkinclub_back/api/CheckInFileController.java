@@ -34,4 +34,12 @@ public class CheckInFileController {
         FileUploadResponse response = checkInFileService.uploadCheckInImage(file);
         return ResponseEntity.ok(ApiResponse.success(response, "크루 커버 이미지 업로드 완료"));
     }
+
+    @PostMapping("/profile-image")
+    public ResponseEntity<ApiResponse<FileUploadResponse>> uploadProfileImage(
+            @RequestPart("file") MultipartFile file
+    ) {
+        FileUploadResponse response = checkInFileService.uploadCheckInImage(file);
+        return ResponseEntity.ok(ApiResponse.success(response, "프로필 이미지 업로드 완료"));
+    }
 }

@@ -46,4 +46,6 @@ public interface CheckInRepository extends JpaRepository<CheckIn, Long> {
             Long goalId,
             com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionKind kind
     );
+
+    List<CheckIn> findByAction_Goal_Workspace_IdOrderByCreatedAtDesc(Long workspaceId);
 }

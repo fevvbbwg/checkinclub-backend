@@ -8,10 +8,13 @@ import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.Che
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckIn;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.DailyCheckinTask;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.enums.CheckInStatus;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.CheckInReactionRepository;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.CheckInRepository;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.DailyCheckinTaskRepository;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalType;
 import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalProgressService;
+import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
+import com.checkinclub.checkinclub_back.domain.social.crew.enums.CrewStatus;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
 import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
@@ -22,9 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.math.BigDecimal; // ⭐ BigDecimal 임포트 추가
-import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -33,6 +37,7 @@ import java.util.List;
 public class CheckInService {
 
     private final CheckInRepository checkInRepository;
+    private final CheckInReactionRepository checkInReactionRepository;
     private final DailyCheckinTaskRepository dailyCheckinTaskRepository;
     private final DailyCheckinTaskService dailyCheckinTaskService;
     private final UserRepository userRepository;
@@ -43,6 +48,7 @@ public class CheckInService {
         DailyCheckinTask task = dailyCheckinTaskService.getTask(taskId);
         validateTaskOwner(task, userId);
         validateTaskNotCompleted(taskId, task);
+        validateCrewInProgress(task);
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."));
@@ -50,25 +56,17 @@ public class CheckInService {
         Action action = task.getAction();
         validateMeasurementInput(action, request);
 
-        // 1. AI 피드백 생성 (레이싱 감독관 컨셉)
         String aiFeedback = generateFeedback(action);
 
-        // 2. 주행거리 보상 계산 (연속 완주 보너스 포함)
-        Long earnedDistance = calculateDistance(action.getCurrentStreak() + 1);
-
-        // 3. 체크인 엔티티 생성 및 저장
-        CheckIn checkIn = createCheckIn(task, action, user, request, aiFeedback, earnedDistance);
+        CheckIn checkIn = createCheckIn(task, action, user, request, aiFeedback);
         CheckIn savedCheckIn = checkInRepository.save(checkIn);
 
-        // 4. 오늘의 태스크 완료 처리
         task.complete();
         dailyCheckinTaskRepository.save(task);
 
-        // 5. 액션 스태츠 업데이트 (Streak 증가 등)
         action.recordCheckIn(true);
         updateActionAfterCheckIn(action);
 
-        // 6. 목표 진행률 반영
         if (action.getKind() == ActionKind.MEASUREMENT) {
             goalProgressService.applyMeasurementValue(action, request.getValueReported());
         }
@@ -83,10 +81,9 @@ public class CheckInService {
             goalProgressService.recalculateGoalRate(action.getGoal());
         }
 
-        // 7. 유저 경험치 및 주행거리 반영
-        rewardUser(user, earnedDistance);
+        rewardUser(user);
 
-        log.info("체크인 완료: {} -> {}일 연속 완주, 주행거리 +{}km", action.getTitle(), action.getCurrentStreak(), earnedDistance);
+        log.info("체크인 완료: {} -> {}일 연속", action.getTitle(), action.getCurrentStreak());
 
         return CheckInResponse.builder()
                 .checkInId(savedCheckIn.getId())
@@ -95,10 +92,17 @@ public class CheckInService {
                 .actionKind(action.getKind().name())
                 .aiFeedback(aiFeedback)
                 .currentStreak(action.getCurrentStreak())
-                .distanceEarned(earnedDistance)
-                // ⭐ 0 대신 BigDecimal.ZERO를 사용하고, null 체크 후 타입 변환 처리
-                .goalCompletionRate(action.getGoal() != null ? action.getGoal().getCompletionRate() : BigDecimal.ZERO)
+                .distanceEarned(savedCheckIn.getDistanceEarned())
+                .goalCompletionRate(action.getGoal().getCompletionRate())
                 .build();
+    }
+
+    private void validateCrewInProgress(DailyCheckinTask task) {
+        Crew crew = task.getGoal().getWorkspace();
+        if (crew != null && crew.getStatus() != CrewStatus.IN_PROGRESS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "레이스가 공식적으로 시작되어야 체크인(주행)이 가능합니다!");
+        }
     }
 
     private void validateTaskOwner(DailyCheckinTask task, Long userId) {
@@ -124,18 +128,8 @@ public class CheckInService {
         }
 
         if (request == null || request.getValueReported() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "측정형 체크인은 측정값이 필요합니다.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "측정형 체크인은 valueReported가 필요합니다.");
         }
-    }
-
-    /**
-     * 주행거리 보상 계산기
-     * 기본 10km + (연속 완주 일수 * 2) 보너스
-     */
-    private Long calculateDistance(int streak) {
-        long baseDistance = 10L;
-        long bonus = (long) (streak - 1) * 2;
-        return baseDistance + bonus;
     }
 
     private CheckIn createCheckIn(
@@ -143,8 +137,7 @@ public class CheckInService {
             Action action,
             User user,
             CheckInRequest request,
-            String aiFeedback,
-            Long distanceEarned
+            String aiFeedback
     ) {
         return CheckIn.builder()
                 .task(task)
@@ -155,13 +148,13 @@ public class CheckInService {
                 .proofImageUrl(request != null ? request.getProofImageUrl() : null)
                 .aiFeedback(aiFeedback)
                 .status(CheckInStatus.VERIFIED)
-                .distanceEarned(distanceEarned)
+                .distanceEarned(10L)
                 .build();
     }
 
     private void updateActionAfterCheckIn(Action action) {
         action.setNextCheckinDue(
-                LocalDateTime.now()
+                java.time.LocalDateTime.now()
                         .plusDays(1)
                         .withHour(23)
                         .withMinute(59)
@@ -169,22 +162,20 @@ public class CheckInService {
         );
     }
 
-    private void rewardUser(User user, Long distance) {
-        // 유저의 전체 주행거리와 경험치를 업데이트
-        user.completeRace(distance);
+    private void rewardUser(User user) {
+        user.completeRace(10L);
         userRepository.save(user);
     }
 
     private String generateFeedback(Action action) {
         try {
-            // Ollama AI 서비스를 통해 레이싱 감독관 컨셉의 피드백 생성
             return aiService.generateCheckinFeedback(
                     action.getTitle(),
                     action.getCurrentStreak() + 1
             );
         } catch (Exception e) {
             log.warn("AI 피드백 생성 실패: {}", e.getMessage());
-            return "체커 플래그가 보입니다! 완벽한 주행이었어요. 🏁";
+            return "오늘도 완주! 계속 달려요";
         }
     }
 
@@ -202,16 +193,45 @@ public class CheckInService {
         if (filter == null || filter.isBlank() || filter.equalsIgnoreCase("ALL")) {
             checkIns = checkInRepository.findByUserIdOrderByCreatedAtDesc(userId);
         } else {
-            try {
-                ActionKind kind = ActionKind.valueOf(filter.toUpperCase());
-                checkIns = checkInRepository.findByUserIdAndAction_KindOrderByCreatedAtDesc(userId, kind);
-            } catch (IllegalArgumentException e) {
-                checkIns = checkInRepository.findByUserIdOrderByCreatedAtDesc(userId);
-            }
+            ActionKind kind = ActionKind.valueOf(filter.toUpperCase());
+            checkIns = checkInRepository.findByUserIdAndAction_KindOrderByCreatedAtDesc(userId, kind);
         }
 
         return checkIns.stream()
                 .map(CheckInFeedResponse::from)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CheckInFeedResponse> getCrewFeed(Long crewId, Long userId) {
+        List<CheckIn> checkIns = checkInRepository.findByAction_Goal_Workspace_IdOrderByCreatedAtDesc(crewId);
+        List<Long> checkInIds = checkIns.stream().map(CheckIn::getId).collect(Collectors.toList());
+
+        Map<Long, Map<String, Integer>> reactionCountsMap =
+                checkInReactionRepository.countByCheckInIdsGroupByEmoji(checkInIds).stream()
+                        .collect(Collectors.groupingBy(
+                                row -> (Long) row[0],
+                                Collectors.toMap(row -> (String) row[1], row -> ((Long) row[2]).intValue())
+                        ));
+
+        Map<Long, List<String>> myReactionsMap =
+                checkInReactionRepository.findByCheckInIdInAndUserId(checkInIds, userId).stream()
+                        .collect(Collectors.groupingBy(
+                                r -> r.getCheckIn().getId(),
+                                Collectors.mapping(r -> r.getEmoji(), Collectors.toList())
+                        ));
+
+        return checkIns.stream()
+                .map(c -> {
+                    CheckInFeedResponse resp = CheckInFeedResponse.from(c);
+                    Map<String, Integer> reactions = reactionCountsMap.getOrDefault(c.getId(), Map.of());
+                    List<String> myReactions = myReactionsMap.getOrDefault(c.getId(), List.of());
+                    resp.setReactionCounts(reactions);
+                    resp.setMyReactions(myReactions);
+                    resp.setLikeCount(reactions.getOrDefault("❤️", 0));
+                    resp.setLikedByMe(myReactions.contains("❤️"));
+                    return resp;
+                })
+                .collect(Collectors.toList());
     }
 }
