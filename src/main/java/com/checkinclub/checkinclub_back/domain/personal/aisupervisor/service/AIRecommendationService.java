@@ -221,6 +221,23 @@ public class AIRecommendationService {
                 throw new RuntimeException("AI 추천 결과가 비어 있어요");
             }
 
+            List<com.checkinclub.checkinclub_back.domain.personal.aisupervisor.dto.AIRecommendationAiItem> validItems =
+                    aiResult.getRecommendations().stream()
+                            .filter(item -> {
+                                if (item.getRecommendedTitle() == null || item.getRecommendedTitle().isBlank()) return false;
+                                if (item.getRecommendedTitle().strip().length() < 5) return false;
+                                if (item.getRecommendedTitle().length() > 100) return false;
+                                String rule = item.getRecommendedRecurrenceRule();
+                                if (rule != null && !rule.matches("DAILY|WEEKLY_[1-7]|MONTHLY")) return false;
+                                return true;
+                            })
+                            .toList();
+
+            if (validItems.isEmpty()) {
+                log.warn("AI 추천 유효성 검증 실패: 모든 항목이 기준 미달 | goalId={}", goal.getId());
+                throw new RuntimeException("AI가 생성한 추천 내용이 유효하지 않아요");
+            }
+
             AIIntervention intervention = AIIntervention.builder()
                     .user(goal.getUser())
                     .interventionType(com.checkinclub.checkinclub_back.domain.personal.aisupervisor.enums.InterventionType.RACE_COURSE_REDESIGN)
@@ -234,18 +251,14 @@ public class AIRecommendationService {
                                     ? aiResult.getAnalysisContent()
                                     : "최근 실패 패턴을 분석했어요."
                     )
-                    .recommendationsCount(
-                            aiResult.getRecommendations() != null
-                                    ? aiResult.getRecommendations().size()
-                                    : 1
-                    )
+                    .recommendationsCount(validItems.size())
                     .userResponse(null)
                     .wasSuccessful(false)
                     .build();
 
             interventionRepository.save(intervention);
 
-            List<AIRecommendation> savedRecommendations = aiResult.getRecommendations().stream()
+            List<AIRecommendation> savedRecommendations = validItems.stream()
                     .map(item -> AIRecommendation.builder()
                             .intervention(intervention)
                             .user(goal.getUser())

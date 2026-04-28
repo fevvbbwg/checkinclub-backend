@@ -1,5 +1,8 @@
 package com.checkinclub.checkinclub_back.domain.personal.action.service;
 
+import com.checkinclub.checkinclub_back.domain.personal.action.dto.request.ActionUpdateRequest;
+import com.checkinclub.checkinclub_back.domain.personal.action.dto.request.CourseDesignRequest;
+import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionCandidateGroupResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionDetailResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.entity.Action;
@@ -19,10 +22,16 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 @Service
@@ -42,14 +51,20 @@ public class ActionService {
     private final OllamaAIService aiService;
 
     @Transactional
-    public List<ActionResponse> generateActions(Long goalId) {
+    public List<ActionResponse> generateActions(Long goalId, boolean reset) {
         Goal goal = getGoal(goalId);
 
-        List<Action> existing = actionRepository.findByGoalIdAndStatus(goalId, ActionStatus.ACTIVE);
-        if (!existing.isEmpty()) {
-            return existing.stream()
-                    .map(ActionResponse::from)
-                    .collect(Collectors.toList());
+        if (!reset) {
+            List<Action> existing = actionRepository.findByGoalIdAndStatus(goalId, ActionStatus.ACTIVE);
+            if (!existing.isEmpty()) {
+                return existing.stream()
+                        .map(ActionResponse::from)
+                        .collect(Collectors.toList());
+            }
+        } else {
+            List<Action> existing = actionRepository.findByGoalIdAndStatus(goalId, ActionStatus.ACTIVE);
+            existing.forEach(a -> a.setStatus(ActionStatus.REPLACED));
+            actionRepository.saveAll(existing);
         }
 
         String typeDataJson = serializeTypeSpecificData(goal);
@@ -58,7 +73,7 @@ public class ActionService {
                 goal.getTitle(),
                 goal.getGoalType().name(),
                 typeDataJson,
-                "모든 액션은 DAILY 기반이어야 하고, 측정형 액션 1개 이상 포함하며, verificationMethod를 반드시 포함해."
+                "사용자의 맥락에 맞춰 개성 있는 레이싱 코스를 짜줘."
         );
 
         List<Action> savedActions = parseAndSaveActions(aiRaw, goal);
@@ -67,6 +82,203 @@ public class ActionService {
 
         return savedActions.stream()
                 .map(ActionResponse::from)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public List<ActionResponse> designCourse(Long goalId, CourseDesignRequest request) {
+        Goal goal = getGoal(goalId);
+
+        List<Action> existing = actionRepository.findByGoalId(goalId);
+        if (!existing.isEmpty()) {
+            existing.forEach(a -> a.setStatus(ActionStatus.REPLACED));
+            actionRepository.saveAll(existing);
+        }
+
+        goal.setStatus(com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus.GOAL_ACTIVE);
+
+        String typeDataJson = serializeTypeSpecificData(goal);
+        String surveyContext = formatSurveyContext(request);
+
+        String aiRaw = aiService.generateActions(
+                goal.getTitle(),
+                goal.getGoalType().name(),
+                typeDataJson,
+                surveyContext
+        );
+
+        List<Action> savedActions = parseAndSaveActions(aiRaw, goal);
+
+        log.info("AI 정밀 코스 설계 완료 ({}): {}", goal.getUser().getNickname(), goal.getTitle());
+
+        return savedActions.stream()
+                .map(ActionResponse::from)
+                .collect(Collectors.toList());
+    }
+
+    private String formatSurveyContext(CourseDesignRequest request) {
+        return String.format(
+                "사용자 라이프스타일: %s, 가용 시간: %s, 실천이 어려운 시간대: %s, 숙련도: %s, 과거 시도 경험: %s, 동기: %s. " +
+                "이 개인화된 맥락을 깊이 있게 반영해서 3단계(Warm-up, Sprint, Checkpoint)로 구성된 레이스 코스를 설계해줘. " +
+                "각 단계별로 구체적인 milestoneName과 rationale(설계 사유)를 포함해야 해.",
+                request.getLifestyle(), request.getAvailableTime(), request.getHardTime(),
+                request.getExperienceLevel(), request.getPastAttempt(), request.getMotivation()
+        );
+    }
+
+    @Transactional
+    public List<ActionCandidateGroupResponse> generateCandidates(Long goalId, String userContext) {
+        Goal goal = getGoal(goalId);
+
+        actionRepository.deleteByGoalIdAndStatus(goalId, ActionStatus.CANDIDATE);
+
+        String typeDataJson = serializeTypeSpecificData(goal);
+        String context = (userContext != null && !userContext.isBlank())
+                ? userContext
+                : "사용자의 맥락에 맞춰 개성 있는 레이싱 코스를 짜줘.";
+
+        String aiRaw = aiService.generateMultipleActionSets(
+                goal.getTitle(),
+                goal.getGoalType().name(),
+                typeDataJson,
+                context
+        );
+
+        List<ActionCandidateGroupResponse> result = parseAndSaveCandidates(aiRaw, goal);
+        log.info("액션 후보 {}세트 생성 완료: {}", result.size(), goal.getTitle());
+        return result;
+    }
+
+    @Transactional
+    public List<ActionResponse> selectCandidates(Long goalId, Long candidateGroupId) {
+        Goal goal = getGoal(goalId);
+
+        actionRepository.findByGoalIdAndStatus(goalId, ActionStatus.ACTIVE)
+                .forEach(a -> a.setStatus(ActionStatus.REPLACED));
+
+        List<Action> selected = actionRepository
+                .findByGoalIdAndStatusOrderByCandidateGroupIdAscSequenceOrderAsc(goalId, ActionStatus.CANDIDATE)
+                .stream()
+                .filter(a -> candidateGroupId.equals(a.getCandidateGroupId()))
+                .collect(Collectors.toList());
+
+        if (selected.isEmpty()) {
+            throw new RuntimeException("해당 후보 그룹을 찾을 수 없습니다: " + candidateGroupId);
+        }
+
+        selected.forEach(a -> {
+            a.setStatus(ActionStatus.ACTIVE);
+            a.setNextCheckinDue(calculateInitialCheckinDue(goal));
+        });
+
+        actionRepository.findByGoalIdAndStatusOrderByCandidateGroupIdAscSequenceOrderAsc(goalId, ActionStatus.CANDIDATE)
+                .stream()
+                .filter(a -> !candidateGroupId.equals(a.getCandidateGroupId()))
+                .forEach(actionRepository::delete);
+
+        goal.setStatus(com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus.GOAL_ACTIVE);
+
+        log.info("액션 후보 선택 완료 (groupId={}): {}", candidateGroupId, goal.getTitle());
+        return selected.stream().map(ActionResponse::from).collect(Collectors.toList());
+    }
+
+    @Transactional
+    public void updateAction(Long actionId, Long userId, ActionUpdateRequest request) {
+        Action action = actionRepository.findById(actionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "액션을 찾을 수 없어요"));
+
+        if (!action.getUser().getId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "본인의 액션만 수정할 수 있어요");
+        }
+
+        if (request.getTitle() != null && !request.getTitle().isBlank()) {
+            action.setTitle(request.getTitle());
+        }
+        if (request.getDescription() != null) {
+            action.setDescription(request.getDescription());
+        }
+        if (request.getVerificationGuide() != null) {
+            action.setVerificationGuide(request.getVerificationGuide());
+        }
+
+        actionRepository.save(action);
+    }
+
+    private List<ActionCandidateGroupResponse> parseAndSaveCandidates(String aiRaw, Goal goal) {
+        try {
+            String cleaned = cleanAiJson(aiRaw);
+            JsonNode root = objectMapper.readTree(cleaned);
+            JsonNode sets = root.path("candidateSets");
+
+            long baseGroupId = System.currentTimeMillis();
+            Map<Long, ActionCandidateGroupResponse.ActionCandidateGroupResponseBuilder> builders = new LinkedHashMap<>();
+
+            for (JsonNode setNode : sets) {
+                int setIndex = setNode.path("setIndex").asInt(1);
+                String theme = setNode.path("theme").asText("코스 " + setIndex);
+                String description = setNode.path("description").asText("");
+                long groupId = baseGroupId + setIndex;
+
+                List<Action> savedActions = new ArrayList<>();
+                for (JsonNode actionNode : setNode.path("actions")) {
+                    Action action = buildCandidateActionFromNode(actionNode, goal, groupId);
+                    savedActions.add(actionRepository.save(action));
+                }
+
+                builders.put(groupId, ActionCandidateGroupResponse.builder()
+                        .candidateGroupId(groupId)
+                        .setIndex(setIndex)
+                        .theme(theme)
+                        .description(description)
+                        .actions(savedActions.stream().map(ActionResponse::from).collect(Collectors.toList())));
+            }
+
+            return builders.values().stream()
+                    .map(ActionCandidateGroupResponse.ActionCandidateGroupResponseBuilder::build)
+                    .collect(Collectors.toList());
+
+        } catch (Exception e) {
+            log.warn("후보 액션 파싱 실패: {}", e.getMessage());
+            return List.of();
+        }
+    }
+
+    private Action buildCandidateActionFromNode(JsonNode actionNode, Goal goal, long groupId) {
+        ActionKind kind = parseActionKind(actionNode.path("kind").asText("EXECUTION"));
+        return Action.builder()
+                .goal(goal)
+                .user(goal.getUser())
+                .title(actionNode.path("title").asText("오늘 실천하기"))
+                .description(actionNode.path("description").asText(""))
+                .verificationGuide(actionNode.path("verificationGuide").asText("완료 후 체크인"))
+                .verificationMethod(parseVerificationMethod(actionNode.path("verificationMethod").asText(null), kind))
+                .recurrenceRule(DAILY_RULE)
+                .difficultyLevel(actionNode.path("difficultyLevel").asInt(2))
+                .kind(kind)
+                .sequenceOrder(actionNode.path("sequenceOrder").asInt(0))
+                .milestoneName(actionNode.path("milestoneName").asText(null))
+                .rationale(actionNode.path("rationale").asText(null))
+                .status(ActionStatus.CANDIDATE)
+                .candidateGroupId(groupId)
+                .nextCheckinDue(null)
+                .build();
+    }
+
+    public List<ActionCandidateGroupResponse> getCandidates(Long goalId) {
+        List<Action> candidates = actionRepository
+                .findByGoalIdAndStatusOrderByCandidateGroupIdAscSequenceOrderAsc(goalId, ActionStatus.CANDIDATE);
+
+        AtomicInteger counter = new AtomicInteger(1);
+        return candidates.stream()
+                .collect(Collectors.groupingBy(Action::getCandidateGroupId, LinkedHashMap::new, Collectors.toList()))
+                .entrySet().stream()
+                .map(entry -> ActionCandidateGroupResponse.builder()
+                        .candidateGroupId(entry.getKey())
+                        .setIndex(counter.getAndIncrement())
+                        .theme("")
+                        .description("")
+                        .actions(entry.getValue().stream().map(ActionResponse::from).collect(Collectors.toList()))
+                        .build())
                 .collect(Collectors.toList());
     }
 
@@ -120,6 +332,9 @@ public class ActionService {
                 .completionRate(action.getCompletionRate())
                 .nextCheckinDue(action.getNextCheckinDue())
                 .isDoneToday(isDoneToday)
+                .sequenceOrder(action.getSequenceOrder())
+                .milestoneName(action.getMilestoneName())
+                .rationale(action.getRationale())
                 .checkInHistory(history)
                 .build();
     }
@@ -184,6 +399,10 @@ public class ActionService {
                 kind
         );
         int difficultyLevel = actionNode.path("difficultyLevel").asInt(2);
+        
+        int sequenceOrder = actionNode.path("sequenceOrder").asInt(0);
+        String milestoneName = actionNode.path("milestoneName").asText(null);
+        String rationale = actionNode.path("rationale").asText(null);
 
         return Action.builder()
                 .goal(goal)
@@ -195,6 +414,9 @@ public class ActionService {
                 .recurrenceRule(DAILY_RULE)
                 .difficultyLevel(difficultyLevel)
                 .kind(kind)
+                .sequenceOrder(sequenceOrder)
+                .milestoneName(milestoneName)
+                .rationale(rationale)
                 .nextCheckinDue(calculateInitialCheckinDue(goal))
                 .build();
     }
@@ -259,16 +481,14 @@ public class ActionService {
     }
 
     private LocalDateTime calculateInitialCheckinDue(Goal goal) {
+        LocalDate today = LocalDate.now();
+
         if (goal.getWorkspace() != null && goal.getWorkspace().getStartDate() != null) {
             LocalDate startDate = goal.getWorkspace().getStartDate();
-            if (startDate.isAfter(LocalDate.now())) {
+            if (startDate.isAfter(today)) {
                 return startDate.atTime(23, 59, 0);
             }
         }
-        return LocalDateTime.now()
-                .plusDays(1)
-                .withHour(23)
-                .withMinute(59)
-                .withSecond(0);
+        return today.atTime(23, 59, 0);
     }
 }

@@ -117,10 +117,14 @@ public class UserContextService {
                 for (JsonNode opt : q.path("options")) {
                     options.add(opt.asText());
                 }
+                boolean allowCustomInput = q.has("allowCustomInput")
+                        ? q.path("allowCustomInput").asBoolean(true)
+                        : true;
                 questions.add(AdditionalSurveyQuestion.builder()
                         .id(q.path("id").asText())
                         .question(q.path("question").asText())
                         .options(options)
+                        .allowCustomInput(allowCustomInput)
                         .build());
             }
 
@@ -138,6 +142,7 @@ public class UserContextService {
                                     .id("q1")
                                     .question("목표 달성을 위해 가장 중요한 것은?")
                                     .options(List.of("꾸준함", "강도", "시간 확보", "동기 부여"))
+                                    .allowCustomInput(true)
                                     .build()
                     ))
                     .build();
