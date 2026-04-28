@@ -135,6 +135,13 @@ public class UserService {
         return new FindPasswordResponse(true);
     }
 
+    @Transactional
+    public void updatePushToken(Long userId, String pushToken) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
+        user.updatePushToken(pushToken);
+    }
+
     private String normalizePhone(String phone) {
         return phone == null ? null : phone.replaceAll("[^0-9]", "");
     }

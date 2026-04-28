@@ -198,6 +198,13 @@ public class User extends BaseEntity {
     @Builder.Default
     private LocalTime morningBriefingTime = LocalTime.of(9, 0);
 
+    @Column(name = "push_token", length = 200)
+    private String pushToken;
+
+    public void updatePushToken(String pushToken) {
+        this.pushToken = pushToken;
+    }
+
 
     public void completeRace(Long distance) {
         this.currentStreak++;

@@ -3,7 +3,9 @@ package com.checkinclub.checkinclub_back.api;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.FindIdRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.FindPasswordRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.LoginRequest;
+import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.PushTokenRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.SignupRequest;
+import com.checkinclub.checkinclub_back.global.security.SecurityUtil;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.FindIdResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.FindPasswordResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.LogoutResponse;
@@ -44,6 +46,13 @@ public class UserController {
     public ApiResponse<FindPasswordResponse> resetPassword(@Valid @RequestBody FindPasswordRequest request) {
         FindPasswordResponse response = userService.resetPassword(request);
         return ApiResponse.success(response, "비밀번호가 재설정되었습니다.");
+    }
+
+    @PostMapping("/me/push-token")
+    public ResponseEntity<Void> updatePushToken(@RequestBody PushTokenRequest request) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        userService.updatePushToken(userId, request.getPushToken());
+        return ResponseEntity.ok().build();
     }
 
     @GetMapping("/test")
