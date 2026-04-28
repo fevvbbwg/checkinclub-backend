@@ -73,6 +73,12 @@ public class AIDesignHistory extends BaseEntity {
     private String failureSummary;
     // 재설계 트리거가 된 실패 패턴 요약
 
+    // ── 개입 시점 목표 달성률 ──
+    @Column(name = "completion_rate_at_time")
+    @Builder.Default
+    private Integer completionRateAtTime = 0;
+    // 이 설계가 실행된 시점의 목표 달성률 (%) — 트랙 위 마커 위치에 사용
+
     // ── 설계 결과 평가 ──
     @Column(name = "was_effective")
     private Boolean wasEffective;

@@ -46,6 +46,7 @@
 //}
 package com.checkinclub.checkinclub_back.domain.personal.goal.dto.response;
 
+import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionResponse;
 import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalType;
@@ -55,6 +56,7 @@ import lombok.Data;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 @Data
@@ -62,6 +64,8 @@ import java.util.Map;
 public class GoalResponse {
     private Long goalId;
     private Long userId;
+    private Long crewId;
+    private String crewName;
     private GoalType goalType;
     private String title;
     private String description;
@@ -76,12 +80,15 @@ public class GoalResponse {
     private long daysRemaining;
     private String progressMessage;
     private String dDayLabel;
+    private List<ActionResponse> actions;
 
 
     public static GoalResponse from(Goal goal) {
         return GoalResponse.builder()
                 .goalId(goal.getId())
                 .userId(goal.getUser().getId())
+                .crewId(goal.getWorkspace() != null ? goal.getWorkspace().getId() : null)
+                .crewName(goal.getWorkspace() != null ? goal.getWorkspace().getName() : null)
                 .goalType(goal.getGoalType())
                 .title(goal.getTitle())
                 .description(goal.getDescription())

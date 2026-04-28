@@ -4,9 +4,11 @@ import com.checkinclub.checkinclub_back.domain.personal.action.entity.Action;
 import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionKind;
 import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -43,6 +45,12 @@ public interface ActionRepository extends JpaRepository<Action, Long> {
             "AND a.nextCheckinDue < :now")
 
     List<Action> findOverdueActions(@Param("now") LocalDateTime now);
+
+    List<Action> findByGoalIdAndStatusOrderByCandidateGroupIdAscSequenceOrderAsc(Long goalId, ActionStatus status);
+
+    @Modifying
+    @Transactional
+    void deleteByGoalIdAndStatus(Long goalId, ActionStatus status);
 
     boolean existsByGoalIdAndUserIdAndKindAndStatus(Long id, Long id1, ActionKind actionKind, ActionStatus actionStatus);
 
