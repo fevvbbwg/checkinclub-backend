@@ -8,24 +8,24 @@ import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.Che
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckIn;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.DailyCheckinTask;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.enums.CheckInStatus;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.CheckInCommentRepository;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.CheckInReactionRepository;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.CheckInRepository;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.DailyCheckinTaskRepository;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalType;
 import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalProgressService;
-import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
-import com.checkinclub.checkinclub_back.domain.social.crew.enums.CrewStatus;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
+import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
+import com.checkinclub.checkinclub_back.domain.social.crew.enums.CrewStatus;
 import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -36,8 +36,11 @@ import java.util.stream.Collectors;
 @Transactional
 public class CheckInService {
 
+    private static final String LIKE_EMOJI = "\u2764\uFE0F";
+
     private final CheckInRepository checkInRepository;
     private final CheckInReactionRepository checkInReactionRepository;
+    private final CheckInCommentRepository checkInCommentRepository;
     private final DailyCheckinTaskRepository dailyCheckinTaskRepository;
     private final DailyCheckinTaskService dailyCheckinTaskService;
     private final UserRepository userRepository;
@@ -100,8 +103,7 @@ public class CheckInService {
     private void validateCrewInProgress(DailyCheckinTask task) {
         Crew crew = task.getGoal().getWorkspace();
         if (crew != null && crew.getStatus() != CrewStatus.IN_PROGRESS) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "레이스가 공식적으로 시작되어야 체크인(주행)이 가능합니다!");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "레이스가 공식적으로 시작된 뒤 체크인을 진행할 수 있습니다.");
         }
     }
 
@@ -113,12 +115,12 @@ public class CheckInService {
 
     private void validateTaskNotCompleted(Long taskId, DailyCheckinTask task) {
         if (task.isCompleted()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이미 완료한 체크인입니다.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이미 완료된 체크인입니다.");
         }
 
         checkInRepository.findByTaskId(taskId)
                 .ifPresent(c -> {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이미 완료한 체크인입니다.");
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이미 완료된 체크인입니다.");
                 });
     }
 
@@ -128,7 +130,7 @@ public class CheckInService {
         }
 
         if (request == null || request.getValueReported() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "측정형 체크인은 valueReported가 필요합니다.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "측정형 체크인에는 valueReported가 필요합니다.");
         }
     }
 
@@ -169,13 +171,10 @@ public class CheckInService {
 
     private String generateFeedback(Action action) {
         try {
-            return aiService.generateCheckinFeedback(
-                    action.getTitle(),
-                    action.getCurrentStreak() + 1
-            );
+            return aiService.generateCheckinFeedback(action.getTitle(), action.getCurrentStreak() + 1);
         } catch (Exception e) {
             log.warn("AI 피드백 생성 실패: {}", e.getMessage());
-            return "오늘도 완주! 계속 달려요";
+            return "오늘도 완주! 계속 달려봐요";
         }
     }
 
@@ -205,33 +204,42 @@ public class CheckInService {
     @Transactional(readOnly = true)
     public List<CheckInFeedResponse> getCrewFeed(Long crewId, Long userId) {
         List<CheckIn> checkIns = checkInRepository.findByAction_Goal_Workspace_IdOrderByCreatedAtDesc(crewId);
-        List<Long> checkInIds = checkIns.stream().map(CheckIn::getId).collect(Collectors.toList());
+        List<Long> checkInIds = checkIns.stream().map(CheckIn::getId).toList();
 
         Map<Long, Map<String, Integer>> reactionCountsMap =
-                checkInReactionRepository.countByCheckInIdsGroupByEmoji(checkInIds).stream()
+                (checkInIds.isEmpty() ? List.<Object[]>of() : checkInReactionRepository.countByCheckInIdsGroupByEmoji(checkInIds)).stream()
                         .collect(Collectors.groupingBy(
                                 row -> (Long) row[0],
                                 Collectors.toMap(row -> (String) row[1], row -> ((Long) row[2]).intValue())
                         ));
 
         Map<Long, List<String>> myReactionsMap =
-                checkInReactionRepository.findByCheckInIdInAndUserId(checkInIds, userId).stream()
+                (checkInIds.isEmpty() ? java.util.Collections.<com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckInReaction>emptyList() : checkInReactionRepository.findByCheckInIdInAndUserId(checkInIds, userId)).stream()
                         .collect(Collectors.groupingBy(
                                 r -> r.getCheckIn().getId(),
                                 Collectors.mapping(r -> r.getEmoji(), Collectors.toList())
                         ));
 
+        Map<Long, Integer> commentCountsMap =
+                (checkInIds.isEmpty() ? List.<Object[]>of() : checkInCommentRepository.countByCheckInIds(checkInIds)).stream()
+                        .collect(Collectors.toMap(
+                                row -> (Long) row[0],
+                                row -> ((Long) row[1]).intValue()
+                        ));
+
         return checkIns.stream()
-                .map(c -> {
-                    CheckInFeedResponse resp = CheckInFeedResponse.from(c);
-                    Map<String, Integer> reactions = reactionCountsMap.getOrDefault(c.getId(), Map.of());
-                    List<String> myReactions = myReactionsMap.getOrDefault(c.getId(), List.of());
-                    resp.setReactionCounts(reactions);
-                    resp.setMyReactions(myReactions);
-                    resp.setLikeCount(reactions.getOrDefault("❤️", 0));
-                    resp.setLikedByMe(myReactions.contains("❤️"));
-                    return resp;
+                .map(checkIn -> {
+                    CheckInFeedResponse response = CheckInFeedResponse.from(checkIn);
+                    Map<String, Integer> reactions = reactionCountsMap.getOrDefault(checkIn.getId(), Map.of());
+                    List<String> myReactions = myReactionsMap.getOrDefault(checkIn.getId(), List.of());
+
+                    response.setReactionCounts(reactions);
+                    response.setMyReactions(myReactions);
+                    response.setLikeCount(reactions.getOrDefault(LIKE_EMOJI, 0));
+                    response.setLikedByMe(myReactions.contains(LIKE_EMOJI));
+                    response.setCommentCount(commentCountsMap.getOrDefault(checkIn.getId(), 0));
+                    return response;
                 })
-                .collect(Collectors.toList());
+                .toList();
     }
 }

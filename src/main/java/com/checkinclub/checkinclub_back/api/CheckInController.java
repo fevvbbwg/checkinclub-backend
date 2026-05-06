@@ -1,16 +1,20 @@
 package com.checkinclub.checkinclub_back.api;
 
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.request.CheckInRequest;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.request.CommentRequest;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.request.ReactionRequest;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.CheckInCommentResponse;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.CheckInFeedResponse;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.CheckInResponse;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.DailyCheckinTaskResponse;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.ReactionResult;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.service.CheckInCommentService;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.service.CheckInReactionService;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.service.CheckInService;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.service.DailyCheckinTaskService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
 import com.checkinclub.checkinclub_back.global.security.SecurityUtil;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -26,6 +30,7 @@ public class CheckInController {
     private final CheckInService checkInService;
     private final DailyCheckinTaskService dailyCheckinTaskService;
     private final CheckInReactionService checkInReactionService;
+    private final CheckInCommentService checkInCommentService;
 
     @GetMapping("/tasks/today")
     public ResponseEntity<ApiResponse<List<DailyCheckinTaskResponse>>> getTodayTasks() {
@@ -49,29 +54,21 @@ public class CheckInController {
         }
 
         CheckInResponse response = checkInService.doCheckIn(taskId, userId, request);
-
-        return ResponseEntity.ok(
-                ApiResponse.raceSuccess(response, "완주! " + response.getAiFeedback())
-        );
+        return ResponseEntity.ok(ApiResponse.raceSuccess(response, "완주! " + response.getAiFeedback()));
     }
 
     @GetMapping("/my")
     public ResponseEntity<ApiResponse<List<CheckInFeedResponse>>> getMyCheckIns() {
         Long userId = SecurityUtil.getCurrentUserId();
         List<CheckInFeedResponse> response = checkInService.getCheckInHistory(userId);
-        return ResponseEntity.ok(
-                ApiResponse.success(response, "내 체크인 내역을 조회했습니다.")
-        );
+        return ResponseEntity.ok(ApiResponse.success(response, "내 체크인 내역을 조회했습니다."));
     }
 
     @GetMapping("/history")
     public ResponseEntity<ApiResponse<List<CheckInFeedResponse>>> getCheckInHistory() {
         Long userId = SecurityUtil.getCurrentUserId();
         List<CheckInFeedResponse> response = checkInService.getCheckInHistory(userId);
-
-        return ResponseEntity.ok(
-                ApiResponse.success(response, "체크인 히스토리를 조회했습니다.")
-        );
+        return ResponseEntity.ok(ApiResponse.success(response, "체크인 히스토리를 조회했습니다."));
     }
 
     @GetMapping("/feed")
@@ -80,16 +77,11 @@ public class CheckInController {
     ) {
         Long userId = SecurityUtil.getCurrentUserId();
         List<CheckInFeedResponse> response = checkInService.getCheckInFeed(userId, filter);
-
-        return ResponseEntity.ok(
-                ApiResponse.success(response, "체크인 피드를 조회했습니다.")
-        );
+        return ResponseEntity.ok(ApiResponse.success(response, "체크인 피드를 조회했습니다."));
     }
 
     @GetMapping("/feed/crew/{crewId}")
-    public ResponseEntity<ApiResponse<List<CheckInFeedResponse>>> getCrewFeed(
-            @PathVariable Long crewId
-    ) {
+    public ResponseEntity<ApiResponse<List<CheckInFeedResponse>>> getCrewFeed(@PathVariable Long crewId) {
         Long userId = SecurityUtil.getCurrentUserId();
         List<CheckInFeedResponse> response = checkInService.getCrewFeed(crewId, userId);
         return ResponseEntity.ok(ApiResponse.success(response, "크루 체크인 피드 조회 성공"));
@@ -102,7 +94,7 @@ public class CheckInController {
     ) {
         Long userId = SecurityUtil.getCurrentUserId();
         ReactionResult result = checkInReactionService.toggleReaction(checkInId, userId, request.getEmoji());
-        return ResponseEntity.ok(ApiResponse.success(result, "이모지 반응이 처리되었습니다."));
+        return ResponseEntity.ok(ApiResponse.success(result, "이모지 반응을 처리했습니다."));
     }
 
     @PostMapping("/{checkInId}/likes")
@@ -117,5 +109,39 @@ public class CheckInController {
         Long userId = SecurityUtil.getCurrentUserId();
         ReactionResult result = checkInReactionService.removeLike(checkInId, userId);
         return ResponseEntity.ok(ApiResponse.success(result, "좋아요를 취소했습니다."));
+    }
+
+    @GetMapping("/{checkInId}/comments")
+    public ResponseEntity<ApiResponse<List<CheckInCommentResponse>>> getComments(@PathVariable Long checkInId) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        List<CheckInCommentResponse> result = checkInCommentService.getComments(checkInId, userId);
+        return ResponseEntity.ok(ApiResponse.success(result, "댓글 목록을 조회했습니다."));
+    }
+
+    @PostMapping("/{checkInId}/comments")
+    public ResponseEntity<ApiResponse<CheckInCommentResponse>> addComment(
+            @PathVariable Long checkInId,
+            @RequestBody @Valid CommentRequest request
+    ) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        CheckInCommentResponse result = checkInCommentService.addComment(checkInId, userId, request);
+        return ResponseEntity.ok(ApiResponse.success(result, "댓글을 등록했습니다."));
+    }
+
+    @PutMapping("/comments/{commentId}")
+    public ResponseEntity<ApiResponse<CheckInCommentResponse>> updateComment(
+            @PathVariable Long commentId,
+            @RequestBody @Valid CommentRequest request
+    ) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        CheckInCommentResponse result = checkInCommentService.updateComment(commentId, userId, request);
+        return ResponseEntity.ok(ApiResponse.success(result, "댓글을 수정했습니다."));
+    }
+
+    @DeleteMapping("/comments/{commentId}")
+    public ResponseEntity<ApiResponse<String>> deleteComment(@PathVariable Long commentId) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        checkInCommentService.deleteComment(commentId, userId);
+        return ResponseEntity.ok(ApiResponse.success("댓글을 삭제했습니다."));
     }
 }

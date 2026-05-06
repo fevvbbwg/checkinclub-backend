@@ -46,6 +46,7 @@ public class CheckInFeedResponse {
     private int likeCount;
     @JsonProperty("isLikedByMe")
     private boolean isLikedByMe;
+    private int commentCount;
 
     public static CheckInFeedResponse from(CheckIn checkIn) {
         return CheckInFeedResponse.builder()
@@ -83,6 +84,7 @@ public class CheckInFeedResponse {
                 .distanceEarned(checkIn.getDistanceEarned())
                 .reactionCounts(Collections.emptyMap())
                 .myReactions(Collections.emptyList())
+                .commentCount(0)
                 .build();
     }
 }
