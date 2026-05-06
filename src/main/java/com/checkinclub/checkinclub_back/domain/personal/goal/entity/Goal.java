@@ -1,6 +1,7 @@
 
 package com.checkinclub.checkinclub_back.domain.personal.goal.entity;
 
+import com.checkinclub.checkinclub_back.domain.personal.goal.converter.GoalStatusConverter;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalType;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
@@ -55,7 +56,7 @@ public class Goal extends BaseEntity {
     @Column(name = "race_course", length = 100)
     private String raceCourse;
 
-    @Enumerated(EnumType.STRING)
+    @Convert(converter = GoalStatusConverter.class)
     @Builder.Default
     private GoalStatus status = GoalStatus.GOAL_ACTIVE;
 
