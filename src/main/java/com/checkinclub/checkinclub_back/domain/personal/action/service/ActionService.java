@@ -73,11 +73,10 @@ public class ActionService {
                 goal.getTitle(),
                 goal.getGoalType().name(),
                 typeDataJson,
-                "사용자의 맥락에 맞춰 개성 있는 레이싱 코스를 짜줘."
+                "사용자의 맥락에 맞춰 개성 있는 레이싱 코스를 짜줘. 각 액션 설명은 짧고 간결하게 작성하고, 응답은 반드시 완성된 JSON이어야 해."
         );
 
         List<Action> savedActions = parseAndSaveActions(aiRaw, goal);
-
         log.info("AI 액션 {}개 생성 완료: {}", savedActions.size(), goal.getTitle());
 
         return savedActions.stream()
@@ -104,11 +103,10 @@ public class ActionService {
                 goal.getTitle(),
                 goal.getGoalType().name(),
                 typeDataJson,
-                surveyContext
+                surveyContext + " (반드시 완성된 JSON으로 응답해줘.)"
         );
 
         List<Action> savedActions = parseAndSaveActions(aiRaw, goal);
-
         log.info("AI 정밀 코스 설계 완료 ({}): {}", goal.getUser().getNickname(), goal.getTitle());
 
         return savedActions.stream()
@@ -119,8 +117,7 @@ public class ActionService {
     private String formatSurveyContext(CourseDesignRequest request) {
         return String.format(
                 "사용자 라이프스타일: %s, 가용 시간: %s, 실천이 어려운 시간대: %s, 숙련도: %s, 과거 시도 경험: %s, 동기: %s. " +
-                "이 개인화된 맥락을 깊이 있게 반영해서 3단계(Warm-up, Sprint, Checkpoint)로 구성된 레이스 코스를 설계해줘. " +
-                "각 단계별로 구체적인 milestoneName과 rationale(설계 사유)를 포함해야 해.",
+                        "3단계(Warm-up, Sprint, Checkpoint) 코스를 설계해줘. 설명은 짧게 써줘.",
                 request.getLifestyle(), request.getAvailableTime(), request.getHardTime(),
                 request.getExperienceLevel(), request.getPastAttempt(), request.getMotivation()
         );
@@ -134,8 +131,8 @@ public class ActionService {
 
         String typeDataJson = serializeTypeSpecificData(goal);
         String context = (userContext != null && !userContext.isBlank())
-                ? userContext
-                : "사용자의 맥락에 맞춰 개성 있는 레이싱 코스를 짜줘.";
+                ? userContext + " (응답은 완성된 JSON이어야 하며, 코스 후보는 딱 2세트만 만들어줘. 각 세트당 액션은 3개 이내로 제한해.)"
+                : "개성 있는 레이싱 코스를 딱 2세트만 짜줘. 각 설명은 50자 이내로 짧게 작성해.";
 
         String aiRaw = aiService.generateMultipleActionSets(
                 goal.getTitle(),
@@ -163,7 +160,7 @@ public class ActionService {
                 .collect(Collectors.toList());
 
         if (selected.isEmpty()) {
-            throw new RuntimeException("해당 후보 그룹을 찾을 수 없습니다: " + candidateGroupId);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "해당 후보 그룹을 찾을 수 없습니다: " + candidateGroupId);
         }
 
         selected.forEach(a -> {
@@ -210,8 +207,13 @@ public class ActionService {
             JsonNode root = objectMapper.readTree(cleaned);
             JsonNode sets = root.path("candidateSets");
 
+            if (sets.isMissingNode() || !sets.isArray() || sets.isEmpty()) {
+                log.warn("파싱된 후보가 없거나 형식이 잘못됨. 기본 후보 생성.");
+                return createFallbackCandidates(goal);
+            }
+
             long baseGroupId = System.currentTimeMillis();
-            Map<Long, ActionCandidateGroupResponse.ActionCandidateGroupResponseBuilder> builders = new LinkedHashMap<>();
+            List<ActionCandidateGroupResponse> result = new ArrayList<>();
 
             for (JsonNode setNode : sets) {
                 int setIndex = setNode.path("setIndex").asInt(1);
@@ -225,22 +227,68 @@ public class ActionService {
                     savedActions.add(actionRepository.save(action));
                 }
 
-                builders.put(groupId, ActionCandidateGroupResponse.builder()
+                result.add(ActionCandidateGroupResponse.builder()
                         .candidateGroupId(groupId)
                         .setIndex(setIndex)
                         .theme(theme)
                         .description(description)
-                        .actions(savedActions.stream().map(ActionResponse::from).collect(Collectors.toList())));
+                        .actions(savedActions.stream().map(ActionResponse::from).collect(Collectors.toList()))
+                        .build());
             }
 
-            return builders.values().stream()
-                    .map(ActionCandidateGroupResponse.ActionCandidateGroupResponseBuilder::build)
-                    .collect(Collectors.toList());
+            return result;
 
         } catch (Exception e) {
-            log.warn("후보 액션 파싱 실패: {}", e.getMessage());
-            return List.of();
+            log.error("후보 액션 파싱 실패 (응답 잘림): {}. Fallback 실행.", e.getMessage());
+            return createFallbackCandidates(goal);
         }
+    }
+
+    private String cleanAiJson(String aiRaw) {
+        if (aiRaw == null || aiRaw.isBlank()) return "{}";
+
+        String cleaned = aiRaw.replaceAll("(?s)^.*?```json", "")
+                .replaceAll("(?s)^.*?```", "")
+                .replaceAll("```.*?$", "")
+                .trim();
+
+        // 괄호 밸런싱 (응답 잘림 복구 로직)
+        int openBraces = countChar(cleaned, '{');
+        int closeBraces = countChar(cleaned, '}');
+        int openBrackets = countChar(cleaned, '[');
+        int closeBrackets = countChar(cleaned, ']');
+
+        StringBuilder sb = new StringBuilder(cleaned);
+        while (openBrackets > closeBrackets) { sb.append("]"); closeBrackets++; }
+        while (openBraces > closeBraces) { sb.append("}"); closeBraces++; }
+
+        String result = sb.toString();
+        // Trailing Comma 제거
+        return result.replaceAll(",\\s*]", "]").replaceAll(",\\s*}", "}");
+    }
+
+    private int countChar(String str, char c) {
+        int count = 0;
+        for (int i = 0; i < str.length(); i++) {
+            if (str.charAt(i) == c) count++;
+        }
+        return count;
+    }
+
+    private List<ActionCandidateGroupResponse> createFallbackCandidates(Goal goal) {
+        long groupId = System.currentTimeMillis();
+        Action fallback = buildDefaultExecutionAction(goal);
+        fallback.setStatus(ActionStatus.CANDIDATE);
+        fallback.setCandidateGroupId(groupId);
+        actionRepository.save(fallback);
+
+        return List.of(ActionCandidateGroupResponse.builder()
+                .candidateGroupId(groupId)
+                .setIndex(1)
+                .theme("기본 추천 코스")
+                .description("AI 응답 지연으로 생성된 기본 가이드입니다.")
+                .actions(List.of(ActionResponse.from(fallback)))
+                .build());
     }
 
     private Action buildCandidateActionFromNode(JsonNode actionNode, Goal goal, long groupId) {
@@ -260,7 +308,6 @@ public class ActionService {
                 .rationale(actionNode.path("rationale").asText(null))
                 .status(ActionStatus.CANDIDATE)
                 .candidateGroupId(groupId)
-                .nextCheckinDue(null)
                 .build();
     }
 
@@ -275,7 +322,7 @@ public class ActionService {
                 .map(entry -> ActionCandidateGroupResponse.builder()
                         .candidateGroupId(entry.getKey())
                         .setIndex(counter.getAndIncrement())
-                        .theme("")
+                        .theme("후보 코스")
                         .description("")
                         .actions(entry.getValue().stream().map(ActionResponse::from).collect(Collectors.toList()))
                         .build())
@@ -300,10 +347,10 @@ public class ActionService {
     @Transactional(readOnly = true)
     public ActionDetailResponse getActionDetail(Long actionId, Long userId) {
         Action action = actionRepository.findById(actionId)
-                .orElseThrow(() -> new RuntimeException("액션을 찾을 수 없어요"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "액션을 찾을 수 없어요"));
 
         if (!action.getUser().getId().equals(userId)) {
-            throw new RuntimeException("접근 권한이 없어요");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "접근 권한이 없어요");
         }
 
         boolean isDoneToday = checkInRepository
@@ -341,14 +388,13 @@ public class ActionService {
 
     private Goal getGoal(Long goalId) {
         return goalRepository.findById(goalId)
-                .orElseThrow(() -> new RuntimeException("목표를 찾을 수 없습니다."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "목표를 찾을 수 없습니다."));
     }
 
     private String serializeTypeSpecificData(Goal goal) {
         try {
             return objectMapper.writeValueAsString(goal.getTypeSpecificData());
         } catch (JsonProcessingException e) {
-            log.warn("typeSpecificData 직렬화 실패: {}", e.getMessage());
             return "{}";
         }
     }
@@ -370,53 +416,31 @@ public class ActionService {
             }
 
             if (!hasMeasurement) {
-                log.warn("MEASUREMENT 액션 없음 → 기본 측정 액션 추가");
                 saved.add(actionRepository.save(buildDefaultMeasurementAction(goal)));
             }
 
             return saved;
         } catch (Exception e) {
-            log.warn("AI 액션 파싱 실패, 기본 액션 생성: {}", e.getMessage());
+            log.error("액션 파싱 실패, Fallback 생성: {}", e.getMessage());
             return createFallbackActions(goal);
         }
     }
 
-    private String cleanAiJson(String aiRaw) {
-        return aiRaw
-                .replaceAll("(?s)```json\\s*", "")
-                .replaceAll("```", "")
-                .trim();
-    }
-
     private Action buildActionFromAiNode(JsonNode actionNode, Goal goal) {
         ActionKind kind = parseActionKind(actionNode.path("kind").asText("EXECUTION"));
-
-        String title = actionNode.path("title").asText("오늘 실천하기");
-        String description = actionNode.path("description").asText("");
-        String verificationGuide = actionNode.path("verificationGuide").asText("완료 후 체크인");
-        String verificationMethod = parseVerificationMethod(
-                actionNode.path("verificationMethod").asText(null),
-                kind
-        );
-        int difficultyLevel = actionNode.path("difficultyLevel").asInt(2);
-        
-        int sequenceOrder = actionNode.path("sequenceOrder").asInt(0);
-        String milestoneName = actionNode.path("milestoneName").asText(null);
-        String rationale = actionNode.path("rationale").asText(null);
-
         return Action.builder()
                 .goal(goal)
                 .user(goal.getUser())
-                .title(title)
-                .description(description)
-                .verificationGuide(verificationGuide)
-                .verificationMethod(verificationMethod)
+                .title(actionNode.path("title").asText("오늘 실천하기"))
+                .description(actionNode.path("description").asText(""))
+                .verificationGuide(actionNode.path("verificationGuide").asText("완료 후 체크인"))
+                .verificationMethod(parseVerificationMethod(actionNode.path("verificationMethod").asText(null), kind))
                 .recurrenceRule(DAILY_RULE)
-                .difficultyLevel(difficultyLevel)
+                .difficultyLevel(actionNode.path("difficultyLevel").asInt(2))
                 .kind(kind)
-                .sequenceOrder(sequenceOrder)
-                .milestoneName(milestoneName)
-                .rationale(rationale)
+                .sequenceOrder(actionNode.path("sequenceOrder").asInt(0))
+                .milestoneName(actionNode.path("milestoneName").asText(null))
+                .rationale(actionNode.path("rationale").asText(null))
                 .nextCheckinDue(calculateInitialCheckinDue(goal))
                 .build();
     }
@@ -424,23 +448,18 @@ public class ActionService {
     private ActionKind parseActionKind(String kindStr) {
         try {
             return ActionKind.valueOf(kindStr);
-        } catch (IllegalArgumentException e) {
-            log.warn("kind 파싱 실패, 기본값 EXECUTION 사용: {}", kindStr);
+        } catch (Exception e) {
             return ActionKind.EXECUTION;
         }
     }
 
     private String parseVerificationMethod(String method, ActionKind kind) {
-        if (method != null && !method.isBlank()) {
-            return method;
-        }
+        if (method != null && !method.isBlank()) return method;
         return defaultVerificationMethod(kind);
     }
 
     private String defaultVerificationMethod(ActionKind kind) {
-        return kind == ActionKind.MEASUREMENT
-                ? DEFAULT_MEASUREMENT_VERIFICATION
-                : DEFAULT_EXECUTION_VERIFICATION;
+        return kind == ActionKind.MEASUREMENT ? DEFAULT_MEASUREMENT_VERIFICATION : DEFAULT_EXECUTION_VERIFICATION;
     }
 
     private List<Action> createFallbackActions(Goal goal) {
@@ -455,8 +474,8 @@ public class ActionService {
                 .goal(goal)
                 .user(goal.getUser())
                 .title(goal.getTitle() + " 실천하기")
-                .description("목표 달성을 위한 오늘의 행동")
-                .verificationGuide("완료 후 체크인 버튼을 눌러주세요")
+                .description("오늘의 목표를 위해 작은 걸음부터 시작하세요.")
+                .verificationGuide("실천 후 버튼을 눌러주세요.")
                 .verificationMethod(DEFAULT_EXECUTION_VERIFICATION)
                 .recurrenceRule(DAILY_RULE)
                 .difficultyLevel(2)
@@ -469,9 +488,9 @@ public class ActionService {
         return Action.builder()
                 .goal(goal)
                 .user(goal.getUser())
-                .title("오늘 결과 기록하기")
-                .description("목표 진척을 확인할 수 있는 수치나 상태를 기록해보세요")
-                .verificationGuide("수치 또는 상태를 입력해 주세요")
+                .title("수치 기록하기")
+                .description("오늘의 변화를 숫자로 기록하세요.")
+                .verificationGuide("수치를 입력해주세요.")
                 .verificationMethod(DEFAULT_MEASUREMENT_VERIFICATION)
                 .recurrenceRule(DAILY_RULE)
                 .difficultyLevel(1)
@@ -481,14 +500,6 @@ public class ActionService {
     }
 
     private LocalDateTime calculateInitialCheckinDue(Goal goal) {
-        LocalDate today = LocalDate.now();
-
-        if (goal.getWorkspace() != null && goal.getWorkspace().getStartDate() != null) {
-            LocalDate startDate = goal.getWorkspace().getStartDate();
-            if (startDate.isAfter(today)) {
-                return startDate.atTime(23, 59, 0);
-            }
-        }
-        return today.atTime(23, 59, 0);
+        return LocalDate.now().atTime(23, 59, 0);
     }
 }
