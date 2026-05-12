@@ -14,10 +14,13 @@ import com.checkinclub.checkinclub_back.domain.personal.checkin.service.CheckInS
 import com.checkinclub.checkinclub_back.domain.personal.checkin.service.DailyCheckinTaskService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
 import com.checkinclub.checkinclub_back.global.security.SecurityUtil;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile; // ★ 추가
 
 import java.util.List;
 
@@ -40,10 +43,16 @@ public class CheckInController {
         return ResponseEntity.ok(ApiResponse.success(response, "오늘의 체크인 리스트 조회 성공"));
     }
 
-    @PostMapping("/tasks/{taskId}")
+    /**
+     * ★ 체크인 수행 (사진 업로드 포함)
+     * consumes를 MULTIPART_FORM_DATA_VALUE로 설정하여 파일 업로드를 지원합니다.
+     */
+    @Operation(summary = "미션 체크인 수행 (사진 업로드)")
+    @PostMapping(value = "/tasks/{taskId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<CheckInResponse>> doCheckIn(
             @PathVariable Long taskId,
-            @RequestBody(required = false) CheckInRequest request
+            @RequestPart(value = "image", required = false) MultipartFile image, // ★ 파일 파라미터 추가
+            @RequestPart(value = "data", required = false) CheckInRequest request // ★ 기존 JSON 데이터를 RequestPart로 변경
     ) {
         Long userId = SecurityUtil.getCurrentUserId();
 
@@ -53,7 +62,8 @@ public class CheckInController {
             request.setTaskId(taskId);
         }
 
-        CheckInResponse response = checkInService.doCheckIn(taskId, userId, request);
+        // ★ Service 호출 시 image 추가
+        CheckInResponse response = checkInService.doCheckIn(taskId, userId, request, image);
         return ResponseEntity.ok(ApiResponse.raceSuccess(response, "완주! " + response.getAiFeedback()));
     }
 

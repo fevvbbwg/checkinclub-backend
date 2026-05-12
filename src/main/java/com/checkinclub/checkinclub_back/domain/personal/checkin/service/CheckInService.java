@@ -6,6 +6,7 @@ import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.request.Chec
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.CheckInFeedResponse;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.CheckInResponse;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckIn;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckInReaction; // 추가됨
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.DailyCheckinTask;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.enums.CheckInStatus;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.CheckInCommentRepository;
@@ -18,12 +19,14 @@ import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
 import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
 import com.checkinclub.checkinclub_back.domain.social.crew.enums.CrewStatus;
+import com.checkinclub.checkinclub_back.domain.test.MinioService;
 import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -46,8 +49,9 @@ public class CheckInService {
     private final UserRepository userRepository;
     private final GoalProgressService goalProgressService;
     private final OllamaAIService aiService;
+    private final MinioService minioService;
 
-    public CheckInResponse doCheckIn(Long taskId, Long userId, CheckInRequest request) {
+    public CheckInResponse doCheckIn(Long taskId, Long userId, CheckInRequest request, MultipartFile image) {
         DailyCheckinTask task = dailyCheckinTaskService.getTask(taskId);
         validateTaskOwner(task, userId);
         validateTaskNotCompleted(taskId, task);
@@ -59,9 +63,15 @@ public class CheckInService {
         Action action = task.getAction();
         validateMeasurementInput(action, request);
 
+        // 사진 파일이 있으면 MinIO에 업로드
+        String uploadedImageUrl = null;
+        if (image != null && !image.isEmpty()) {
+            uploadedImageUrl = minioService.uploadFile(image);
+        }
+
         String aiFeedback = generateFeedback(action);
 
-        CheckIn checkIn = createCheckIn(task, action, user, request, aiFeedback);
+        CheckIn checkIn = createCheckIn(task, action, user, request, aiFeedback, uploadedImageUrl);
         CheckIn savedCheckIn = checkInRepository.save(checkIn);
 
         task.complete();
@@ -139,7 +149,8 @@ public class CheckInService {
             Action action,
             User user,
             CheckInRequest request,
-            String aiFeedback
+            String aiFeedback,
+            String uploadedImageUrl
     ) {
         return CheckIn.builder()
                 .task(task)
@@ -147,7 +158,7 @@ public class CheckInService {
                 .user(user)
                 .valueReported(request != null ? request.getValueReported() : null)
                 .note(request != null ? request.getNote() : null)
-                .proofImageUrl(request != null ? request.getProofImageUrl() : null)
+                .proofImageUrl(uploadedImageUrl) // 업로드된 주소 저장
                 .aiFeedback(aiFeedback)
                 .status(CheckInStatus.VERIFIED)
                 .distanceEarned(10L)
@@ -188,17 +199,13 @@ public class CheckInService {
     @Transactional(readOnly = true)
     public List<CheckInFeedResponse> getCheckInFeed(Long userId, String filter) {
         List<CheckIn> checkIns;
-
         if (filter == null || filter.isBlank() || filter.equalsIgnoreCase("ALL")) {
             checkIns = checkInRepository.findByUserIdOrderByCreatedAtDesc(userId);
         } else {
             ActionKind kind = ActionKind.valueOf(filter.toUpperCase());
             checkIns = checkInRepository.findByUserIdAndAction_KindOrderByCreatedAtDesc(userId, kind);
         }
-
-        return checkIns.stream()
-                .map(CheckInFeedResponse::from)
-                .toList();
+        return checkIns.stream().map(CheckInFeedResponse::from).toList();
     }
 
     @Transactional(readOnly = true)
@@ -213,11 +220,14 @@ public class CheckInService {
                                 Collectors.toMap(row -> (String) row[1], row -> ((Long) row[2]).intValue())
                         ));
 
+        // 변수 r 앞에 (CheckInReaction r) 처럼 타입을 명시해줍니다.
         Map<Long, List<String>> myReactionsMap =
-                (checkInIds.isEmpty() ? java.util.Collections.<com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckInReaction>emptyList() : checkInReactionRepository.findByCheckInIdInAndUserId(checkInIds, userId)).stream()
+                (checkInIds.isEmpty() ? java.util.Collections.<CheckInReaction>emptyList() : checkInReactionRepository.findByCheckInIdInAndUserId(checkInIds, userId)).stream()
                         .collect(Collectors.groupingBy(
-                                r -> r.getCheckIn().getId(),
-                                Collectors.mapping(r -> r.getEmoji(), Collectors.toList())
+                                (CheckInReaction r) -> r.getCheckIn().getId(), // ★ 타입 명시
+                                Collectors.mapping(
+                                        (CheckInReaction r) -> r.getEmoji(),   // ★ 타입 명시
+                                        Collectors.toList())
                         ));
 
         Map<Long, Integer> commentCountsMap =
@@ -232,7 +242,6 @@ public class CheckInService {
                     CheckInFeedResponse response = CheckInFeedResponse.from(checkIn);
                     Map<String, Integer> reactions = reactionCountsMap.getOrDefault(checkIn.getId(), Map.of());
                     List<String> myReactions = myReactionsMap.getOrDefault(checkIn.getId(), List.of());
-
                     response.setReactionCounts(reactions);
                     response.setMyReactions(myReactions);
                     response.setLikeCount(reactions.getOrDefault(LIKE_EMOJI, 0));

@@ -28,21 +28,30 @@ spring:
 
   main:
     web-application-type: servlet
+
+# JWT 설정
 jwt:
   secret: VlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9yVlwEyVlPKZ6yV9y
   expiration-ms: 86400000
   refresh-token-expiration: 1209600000
 
+# 기존 파일 설정 (참고용)
 file:
   upload-dir: uploads/local
 
+# ★ 새로 추가된 MinIO 설정 ★
+minio:
+  endpoint: http://localhost:9000
+  accessKey: admin
+  secretKey: password123
+  bucket: checkin-club
 
+# CORS 설정
 cors:
   allowed-origins:
     - http://localhost:3000
 
-
-
+# 로깅 설정
 logging:
   level:
     org.springframework.web: info
@@ -50,11 +59,11 @@ logging:
     org.hibernate.jdbc.bind: trace
     com.checkinclub: debug
 
+# 외부 API 설정
 gemini:
   api:
-    key:
+    key: "YOUR_GEMINI_KEY" # 필요한 경우 여기에 키를 넣으세요
     url: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent
-
 
 groq:
   api:
