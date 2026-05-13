@@ -4,8 +4,15 @@ import com.checkinclub.checkinclub_back.domain.social.feed.dto.request.FeedCreat
 import com.checkinclub.checkinclub_back.domain.social.feed.dto.response.CheckInFeedResponse;
 import com.checkinclub.checkinclub_back.domain.social.feed.service.CheckInFeedQueryService;
 import com.checkinclub.checkinclub_back.domain.social.feed.service.FeedService;
+import com.checkinclub.checkinclub_back.domain.social.feedComment.dto.request.FeedCommentRequest;
+import com.checkinclub.checkinclub_back.domain.social.feedComment.dto.response.FeedCommentResponse;
+import com.checkinclub.checkinclub_back.domain.social.feedComment.service.FeedCommentService;
+import com.checkinclub.checkinclub_back.domain.social.feedReaction.dto.request.FeedReactionRequest;
+import com.checkinclub.checkinclub_back.domain.social.feedReaction.dto.response.FeedReactionResult;
+import com.checkinclub.checkinclub_back.domain.social.feedReaction.service.FeedReactionService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
 import com.checkinclub.checkinclub_back.global.security.SecurityUtil;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,6 +27,8 @@ public class FeedController {
 
     private final CheckInFeedQueryService checkInFeedQueryService;
     private final FeedService feedService;
+    private final FeedCommentService feedCommentService;
+    private final FeedReactionService feedReactionService;
 
     /**
      * 1. 체크인 인증 피드 조회 (기존 기능)
@@ -65,5 +74,50 @@ public class FeedController {
         Long userId = SecurityUtil.getCurrentUserId();
         feedService.deleteFeed(feedId, userId);
         return ResponseEntity.ok(ApiResponse.success(null, "피드가 삭제되었습니다."));
+    }
+
+    /**
+     * 5. 피드 댓글 목록
+     */
+    @GetMapping("/{feedId}/comments")
+    public ResponseEntity<ApiResponse<List<FeedCommentResponse>>> getComments(@PathVariable Long feedId) {
+        List<FeedCommentResponse> response = feedCommentService.getComments(feedId);
+        return ResponseEntity.ok(ApiResponse.success(response, "댓글 목록을 조회했습니다."));
+    }
+
+    /**
+     * 6. 피드 댓글 작성
+     */
+    @PostMapping("/{feedId}/comments")
+    public ResponseEntity<ApiResponse<FeedCommentResponse>> addComment(
+            @PathVariable Long feedId,
+            @RequestBody @Valid FeedCommentRequest request
+    ) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        FeedCommentResponse response = feedCommentService.addComment(feedId, userId, request);
+        return ResponseEntity.ok(ApiResponse.success(response, "댓글을 등록했습니다."));
+    }
+
+    /**
+     * 7. 피드 댓글 삭제
+     */
+    @DeleteMapping("/comments/{commentId}")
+    public ResponseEntity<ApiResponse<Void>> deleteComment(@PathVariable Long commentId) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        feedCommentService.deleteComment(commentId, userId);
+        return ResponseEntity.ok(ApiResponse.success(null, "댓글을 삭제했습니다."));
+    }
+
+    /**
+     * 8. 피드 리액션 토글 (좋아요/응원/불꽃/부스트)
+     */
+    @PostMapping("/{feedId}/reactions")
+    public ResponseEntity<ApiResponse<FeedReactionResult>> toggleReaction(
+            @PathVariable Long feedId,
+            @RequestBody @Valid FeedReactionRequest request
+    ) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        FeedReactionResult result = feedReactionService.toggleReaction(feedId, userId, request.getReactionType());
+        return ResponseEntity.ok(ApiResponse.success(result, "리액션을 처리했습니다."));
     }
 }
