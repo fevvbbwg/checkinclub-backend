@@ -14,7 +14,7 @@ public class GoalStatusConverter implements AttributeConverter<GoalStatus, Strin
         }
 
         return switch (attribute) {
-            case GOAL_ACTIVE -> "ACTIVE";
+            case GOAL_ACTIVE -> "GOAL_ACTIVE";
             case GOAL_READY -> "READY";
             case PAUSED -> "PAUSED";
             case COMPLETED -> "COMPLETED";
@@ -29,7 +29,7 @@ public class GoalStatusConverter implements AttributeConverter<GoalStatus, Strin
         }
 
         return switch (dbData) {
-            case "ACTIVE" -> GoalStatus.GOAL_ACTIVE;
+            case "GOAL_ACTIVE" -> GoalStatus.GOAL_ACTIVE;
             case "READY" -> GoalStatus.GOAL_READY;
             case "PAUSED" -> GoalStatus.PAUSED;
             case "COMPLETED" -> GoalStatus.COMPLETED;

@@ -31,6 +31,13 @@ public enum ErrorCode {
     AI_SERVICE_ERROR("AI_001", "AI 감독관 분석 중 오류가 발생했습니다."),
     AI_RECOMMENDATION_NOT_FOUND("AI_002", "AI 코스 추천을 찾을 수 없습니다."),
 
+    // 알림 관련 (NOTIFICATION)
+    NOTIFICATION_NOT_FOUND("NOTIFICATION_001", "알림을 찾을 수 없습니다."),
+
+    // 피드 관련 (FEED)
+    FEED_NOT_FOUND("FEED_001", "피드를 찾을 수 없습니다."),
+    COMMENT_NOT_FOUND("FEED_002", "댓글을 찾을 수 없습니다."),
+
     // 공통 (COMMON)
     INVALID_INPUT("COMMON_001", "입력값이 올바르지 않습니다."),
     INTERNAL_SERVER_ERROR("COMMON_002", "서버 엔진에 문제가 발생했습니다."),
