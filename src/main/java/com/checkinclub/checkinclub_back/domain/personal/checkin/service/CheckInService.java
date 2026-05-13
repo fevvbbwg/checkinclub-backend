@@ -15,8 +15,12 @@ import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.Check
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.DailyCheckinTaskRepository;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalType;
 import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalProgressService;
+import com.checkinclub.checkinclub_back.domain.personal.notification.enums.NotificationType;
+import com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
+import com.checkinclub.checkinclub_back.domain.social.CrewMember.entity.CrewMember;
+import com.checkinclub.checkinclub_back.domain.social.CrewMember.repository.CrewMemberRepository;
 import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
 import com.checkinclub.checkinclub_back.domain.social.crew.enums.CrewStatus;
 import com.checkinclub.checkinclub_back.domain.test.MinioService;
@@ -50,6 +54,8 @@ public class CheckInService {
     private final GoalProgressService goalProgressService;
     private final OllamaAIService aiService;
     private final MinioService minioService;
+    private final CrewMemberRepository crewMemberRepository;
+    private final NotificationCommandService notificationCommandService;
 
     public CheckInResponse doCheckIn(Long taskId, Long userId, CheckInRequest request, MultipartFile image) {
         DailyCheckinTask task = dailyCheckinTaskService.getTask(taskId);
@@ -71,7 +77,14 @@ public class CheckInService {
 
         String aiFeedback = generateFeedback(action);
 
-        CheckIn checkIn = createCheckIn(task, action, user, request, aiFeedback, uploadedImageUrl);
+        CheckIn checkIn = createCheckIn(
+                task,
+                action,
+                user,
+                request,
+                aiFeedback,
+                uploadedImageUrl
+        );
         CheckIn savedCheckIn = checkInRepository.save(checkIn);
 
         task.complete();
@@ -95,6 +108,8 @@ public class CheckInService {
         }
 
         rewardUser(user);
+
+        notifyCrewMembers(user, action.getGoal().getWorkspace());
 
         log.info("체크인 완료: {} -> {}일 연속", action.getTitle(), action.getCurrentStreak());
 
@@ -158,7 +173,7 @@ public class CheckInService {
                 .user(user)
                 .valueReported(request != null ? request.getValueReported() : null)
                 .note(request != null ? request.getNote() : null)
-                .proofImageUrl(uploadedImageUrl) // 업로드된 주소 저장
+                .proofImageUrl(request != null ? request.getProofImageUrl() : null)
                 .aiFeedback(aiFeedback)
                 .status(CheckInStatus.VERIFIED)
                 .distanceEarned(10L)
@@ -178,6 +193,27 @@ public class CheckInService {
     private void rewardUser(User user) {
         user.completeRace(10L);
         userRepository.save(user);
+    }
+
+    private void notifyCrewMembers(User actor, Crew crew) {
+        if (crew == null) {
+            return;
+        }
+
+        List<CrewMember> members = crewMemberRepository.findByWorkspaceIdOrderByJoinedAtAsc(crew.getId());
+        for (CrewMember member : members) {
+            User recipient = member.getUser();
+            if (recipient.getId().equals(actor.getId())) {
+                continue;
+            }
+            notificationCommandService.notify(
+                    recipient,
+                    NotificationType.CHECKIN_CREATED,
+                    "크루원이 체크인했어요",
+                    actor.getNickname() + "님이 오늘 레이스에 완주했어요",
+                    "/main/MainScreen"
+            );
+        }
     }
 
     private String generateFeedback(Action action) {
