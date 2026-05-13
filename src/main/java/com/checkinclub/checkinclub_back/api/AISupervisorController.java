@@ -1,6 +1,7 @@
 package com.checkinclub.checkinclub_back.api;
 
 import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.dto.response.AIRecommendationResponse;
+import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.service.AIInterventionService;
 import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.service.AIRecommendationService;
 import com.checkinclub.checkinclub_back.domain.personal.goal.dto.response.GoalResponse;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
@@ -18,6 +19,7 @@ import java.util.List;
 public class AISupervisorController {
 
     private final AIRecommendationService recommendationService;
+    private final AIInterventionService interventionService;
 
     @GetMapping("/recommendations/pending")
     public ResponseEntity<ApiResponse<List<AIRecommendationResponse>>> getPendingRecommendations() {
@@ -61,6 +63,14 @@ public class AISupervisorController {
 
         return ResponseEntity.ok(
                 ApiResponse.success(recommendations, "AI 재설계 추천을 생성했어요!")
+        );
+    }
+
+    @PostMapping("/debug/scan")
+    public ResponseEntity<ApiResponse<Void>> debugScan() {
+        interventionService.scanAndIntervene();
+        return ResponseEntity.ok(
+                ApiResponse.success(null, "AI 감독관 스캔을 트리거했어요. 비동기 처리되며 결과는 로그/알림으로 확인하세요.")
         );
     }
 }
