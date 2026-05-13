@@ -8,9 +8,10 @@ import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.Check
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.CheckInRepository;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
+import com.checkinclub.checkinclub_back.domain.personal.notification.enums.NotificationType;
+import com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService;
 import com.checkinclub.checkinclub_back.global.exception.BusinessException;
 import com.checkinclub.checkinclub_back.global.exception.ErrorCode;
-import com.checkinclub.checkinclub_back.infra.notification.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,7 +26,7 @@ public class CheckInCommentService {
     private final CheckInCommentRepository checkInCommentRepository;
     private final CheckInRepository checkInRepository;
     private final UserRepository userRepository;
-    private final NotificationService notificationService;
+    private final NotificationCommandService notificationCommandService;
 
     @Transactional(readOnly = true)
     public List<CheckInCommentResponse> getComments(Long checkInId, Long currentUserId) {
@@ -51,8 +52,9 @@ public class CheckInCommentService {
 
         User owner = checkIn.getUser();
         if (!owner.getId().equals(userId)) {
-            notificationService.send(
-                    owner.getPushToken(),
+            notificationCommandService.notify(
+                    owner,
+                    NotificationType.COMMENT,
                     "새 댓글이 달렸어요",
                     user.getNickname() + "님이 회원님의 체크인에 댓글을 남겼어요",
                     "/main/MainScreen"

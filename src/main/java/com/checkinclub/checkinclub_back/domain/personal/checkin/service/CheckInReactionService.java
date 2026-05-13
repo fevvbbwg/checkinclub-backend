@@ -7,9 +7,10 @@ import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.Check
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.CheckInRepository;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
+import com.checkinclub.checkinclub_back.domain.personal.notification.enums.NotificationType;
+import com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService;
 import com.checkinclub.checkinclub_back.global.exception.BusinessException;
 import com.checkinclub.checkinclub_back.global.exception.ErrorCode;
-import com.checkinclub.checkinclub_back.infra.notification.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,7 +27,7 @@ public class CheckInReactionService {
     private final CheckInReactionRepository reactionRepository;
     private final CheckInRepository checkInRepository;
     private final UserRepository userRepository;
-    private final NotificationService notificationService;
+    private final NotificationCommandService notificationCommandService;
 
     @Transactional
     public ReactionResult toggleReaction(Long checkInId, Long userId, String emoji) {
@@ -52,8 +53,9 @@ public class CheckInReactionService {
             User owner = checkIn.getUser();
             if (!owner.getId().equals(userId)) {
                 User reactor = userRepository.findById(userId).orElseThrow();
-                notificationService.send(
-                        owner.getPushToken(),
+                notificationCommandService.notify(
+                        owner,
+                        NotificationType.REACTION,
                         "크루 반응 도착!",
                         reactor.getNickname() + "님이 레이스에 응원을 남겼어요",
                         "/main/MainScreen"
@@ -110,8 +112,9 @@ public class CheckInReactionService {
             User owner = checkIn.getUser();
             if (!owner.getId().equals(userId)) {
                 User reactor = userRepository.findById(userId).orElseThrow();
-                notificationService.send(
-                        owner.getPushToken(),
+                notificationCommandService.notify(
+                        owner,
+                        NotificationType.REACTION,
                         "좋아요가 왔어요!",
                         reactor.getNickname() + "님이 체크인에 좋아요를 눌렀어요",
                         "/main/MainScreen"
