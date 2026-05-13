@@ -4,6 +4,8 @@ import com.checkinclub.checkinclub_back.domain.personal.action.entity.Action;
 import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionStatus;
 import com.checkinclub.checkinclub_back.domain.personal.action.repository.ActionRepository;
 import com.checkinclub.checkinclub_back.domain.personal.aiDesign.service.AIDesignHistoryService;
+import com.checkinclub.checkinclub_back.domain.personal.notification.enums.NotificationType;
+import com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService;
 import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.entity.AIIntervention;
 import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.entity.AIRecommendation;
 import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.enums.InterventionType;
@@ -45,6 +47,7 @@ public class AIInterventionService {
     private final AIRecommendationRepository recommendationRepository;
     private final OllamaAIService ollamaAIService;
     private final AIDesignHistoryService aiDesignHistoryService;
+    private final NotificationCommandService notificationCommandService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Async("aiAnalysisExecutor")
@@ -169,6 +172,14 @@ public class AIInterventionService {
 
             user.setLastAiInterventionAt(LocalDateTime.now());
             userRepository.save(user);
+
+            notificationCommandService.notify(
+                    user,
+                    NotificationType.AI_INTERVENTION,
+                    "AI 감독관이 새 액션을 추천했어요",
+                    "\"" + action.getTitle() + "\" 액션을 다시 설계했어요. 확인해보세요.",
+                    "/main/MainScreen"
+            );
 
             log.info("액션 재설계 저장: {} → {} ({}개)",
                     user.getUsername(), action.getTitle(), savedCount);
