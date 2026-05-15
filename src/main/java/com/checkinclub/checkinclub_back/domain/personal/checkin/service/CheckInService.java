@@ -6,7 +6,7 @@ import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.request.Chec
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.CheckInFeedResponse;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.CheckInResponse;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckIn;
-import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckInReaction; // 추가됨
+import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckInReaction;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.DailyCheckinTask;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.enums.CheckInStatus;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.CheckInCommentRepository;
@@ -77,6 +77,7 @@ public class CheckInService {
 
         String aiFeedback = generateFeedback(action);
 
+        // ★ 수정된 부분: uploadedImageUrl을 넘겨받아 사용
         CheckIn checkIn = createCheckIn(
                 task,
                 action,
@@ -108,7 +109,6 @@ public class CheckInService {
         }
 
         rewardUser(user);
-
         notifyCrewMembers(user, action.getGoal().getWorkspace());
 
         log.info("체크인 완료: {} -> {}일 연속", action.getTitle(), action.getCurrentStreak());
@@ -173,7 +173,8 @@ public class CheckInService {
                 .user(user)
                 .valueReported(request != null ? request.getValueReported() : null)
                 .note(request != null ? request.getNote() : null)
-                .proofImageUrl(request != null ? request.getProofImageUrl() : null)
+                // ★ 수정된 부분: 업로드된 실제 URL을 저장함
+                .proofImageUrl(uploadedImageUrl)
                 .aiFeedback(aiFeedback)
                 .status(CheckInStatus.VERIFIED)
                 .distanceEarned(10L)
@@ -256,13 +257,12 @@ public class CheckInService {
                                 Collectors.toMap(row -> (String) row[1], row -> ((Long) row[2]).intValue())
                         ));
 
-        // 변수 r 앞에 (CheckInReaction r) 처럼 타입을 명시해줍니다.
         Map<Long, List<String>> myReactionsMap =
                 (checkInIds.isEmpty() ? java.util.Collections.<CheckInReaction>emptyList() : checkInReactionRepository.findByCheckInIdInAndUserId(checkInIds, userId)).stream()
                         .collect(Collectors.groupingBy(
-                                (CheckInReaction r) -> r.getCheckIn().getId(), // ★ 타입 명시
+                                (CheckInReaction r) -> r.getCheckIn().getId(),
                                 Collectors.mapping(
-                                        (CheckInReaction r) -> r.getEmoji(),   // ★ 타입 명시
+                                        (CheckInReaction r) -> r.getEmoji(),
                                         Collectors.toList())
                         ));
 
