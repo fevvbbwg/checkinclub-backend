@@ -25,6 +25,9 @@ import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
 import com.checkinclub.checkinclub_back.domain.social.crew.enums.CrewStatus;
 import com.checkinclub.checkinclub_back.domain.test.MinioService;
 import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
+import com.checkinclub.checkinclub_back.domain.exp.ExpService; // ★ 임포트 추가
+import com.checkinclub.checkinclub_back.domain.exp.ExpSource;   // ★ 임포트 추가
+import com.checkinclub.checkinclub_back.domain.exp.ExpGainResult; // ★ 임포트 추가
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -56,6 +59,7 @@ public class CheckInService {
     private final MinioService minioService;
     private final CrewMemberRepository crewMemberRepository;
     private final NotificationCommandService notificationCommandService;
+    private final ExpService expService; // ★ 팀장님 명세서 연동을 위한 의존성 주입
 
     public CheckInResponse doCheckIn(Long taskId, Long userId, CheckInRequest request, MultipartFile image) {
         DailyCheckinTask task = dailyCheckinTaskService.getTask(taskId);
@@ -69,7 +73,6 @@ public class CheckInService {
         Action action = task.getAction();
         validateMeasurementInput(action, request);
 
-        // 사진 파일이 있으면 MinIO에 업로드
         String uploadedImageUrl = null;
         if (image != null && !image.isEmpty()) {
             uploadedImageUrl = minioService.uploadFile(image);
@@ -77,7 +80,6 @@ public class CheckInService {
 
         String aiFeedback = generateFeedback(action);
 
-        // ★ 수정된 부분: uploadedImageUrl을 넘겨받아 사용
         CheckIn checkIn = createCheckIn(
                 task,
                 action,
@@ -108,10 +110,15 @@ public class CheckInService {
             goalProgressService.recalculateGoalRate(action.getGoal());
         }
 
+        // 기존 기본 스탯 보상 처리
         rewardUser(user);
+
+        // ★ 팀장님 명세서 연동: 일일 체크인 성공 시 10 EXP 지급 및 레벨업 시스템 가동 [cite: 25, 27, 127, 130]
+        ExpGainResult expResult = expService.gainExp(user, 10, ExpSource.DAILY_CHECK_IN);
+
         notifyCrewMembers(user, action.getGoal().getWorkspace());
 
-        log.info("체크인 완료: {} -> {}일 연속", action.getTitle(), action.getCurrentStreak());
+        log.info("체크인 완료: {} -> {}일 연속, 현재 차량 레벨: {}", action.getTitle(), action.getCurrentStreak(), user.getVehicleLevel());
 
         return CheckInResponse.builder()
                 .checkInId(savedCheckIn.getId())
@@ -121,7 +128,12 @@ public class CheckInService {
                 .aiFeedback(aiFeedback)
                 .currentStreak(action.getCurrentStreak())
                 .distanceEarned(savedCheckIn.getDistanceEarned())
-                .goalCompletionRate(action.getGoal().getCompletionRate())
+                .goalCompletionRate(action.getGoal().getCompletionRate().doubleValue())
+                .expGained(expResult.getExpGained())
+                .totalExp(expResult.getTotalExp())
+                .isVehicleUpgraded(expResult.isVehicleUpgraded())
+                .newVehicleLevel(expResult.getNewVehicleLevel())
+                .newVehicleName(expResult.getNewVehicleName())
                 .build();
     }
 
@@ -173,7 +185,6 @@ public class CheckInService {
                 .user(user)
                 .valueReported(request != null ? request.getValueReported() : null)
                 .note(request != null ? request.getNote() : null)
-                // ★ 수정된 부분: 업로드된 실제 URL을 저장함
                 .proofImageUrl(uploadedImageUrl)
                 .aiFeedback(aiFeedback)
                 .status(CheckInStatus.VERIFIED)

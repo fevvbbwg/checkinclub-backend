@@ -144,25 +144,28 @@ public class User extends BaseEntity {
     private String nickname;
 
 
+    @Column(name = "exp", nullable = false)
+    @Builder.Default
+    private Integer exp = 0; // 유저가 획득한 누적 경험치
+
+    @Column(name = "vehicle_level", nullable = false)
+    @Builder.Default
+    private Integer vehicleLevel = 1; // 현재 장착 중인 차량의 레벨 [cite: 9, 15]
+
+    @Column(name = "vehicle_name" , length = 50, nullable = false)
+    @Builder.Default
+    private String vehicleName = "낡은 장난감 카트"; // 현재 차량 이름 (기존 starter cart -> 명세서 기본값으로 변경) [cite: 9, 19]
+    // =======================================================================
+
+
     // 레이싱 성과 데이터
     @Column(name="total", nullable = false)
     @Builder.Default
     private Long totalDistance = 0L;
 
-    @Column(name = "vehicle_level", nullable = false)
-    @Builder.Default
-    private Integer vehicleLevel = 1;
-
-    @Column(name = "vehicle_name" , length = 50, nullable = false)
-    @Builder.Default
-    private String vehicleName = "starter cart";
-
     @Column(name ="energy", nullable = false)
     @Builder.Default
     private Integer energy = 100;
-
-    // @Column(nullable = false)
-    // private String nickname;
 
     @Column(length = 20)
     private String phone;
@@ -204,6 +207,23 @@ public class User extends BaseEntity {
     public void updatePushToken(String pushToken) {
         this.pushToken = pushToken;
     }
+
+
+    /**
+     * 경험치를 누적 추가합니다.
+     */
+    public void addExp(int amount) {
+        this.exp += amount;
+    }
+
+    /**
+     * 차량 레벨 및 이름을 업데이트합니다. (레벨업 및 진화 시 사용)
+     */
+    public void updateVehicleInfo(int level, String name) {
+        this.vehicleLevel = level;
+        this.vehicleName = name;
+    }
+    // =======================================================================
 
 
     public void completeRace(Long distance) {
