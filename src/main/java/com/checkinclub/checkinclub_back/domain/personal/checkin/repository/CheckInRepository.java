@@ -4,6 +4,8 @@ import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionKind;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckIn;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.enums.CheckInStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -48,4 +50,19 @@ public interface CheckInRepository extends JpaRepository<CheckIn, Long> {
     );
 
     List<CheckIn> findByAction_Goal_Workspace_IdOrderByCreatedAtDesc(Long workspaceId);
+
+    @Query("""
+            SELECT COUNT(DISTINCT c.checkinDate)
+            FROM CheckIn c
+            WHERE c.action.goal.id = :goalId
+              AND c.user.id = :userId
+              AND c.checkinDate BETWEEN :startDate AND :endDate
+              AND c.status = com.checkinclub.checkinclub_back.domain.personal.checkin.enums.CheckInStatus.VERIFIED
+            """)
+    long countDistinctVerifiedDaysByGoal(
+            @Param("goalId") Long goalId,
+            @Param("userId") Long userId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
 }

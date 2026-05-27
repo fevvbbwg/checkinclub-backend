@@ -96,25 +96,25 @@ public class DataInitializer {
         LocalDate c1Start = LocalDate.of(2026, 4, 1);
         LocalDate c1End   = LocalDate.of(2026, 4, 30);
         Crew crew1 = createCrew(u1, "💪 30일 다이어트 레이스",
-            "30일간 매일 운동+식단으로 건강한 몸을 만들어요!",
-            CrewType.SQUAD, CrewStatus.IN_PROGRESS, c1Start, c1End,
-            "매일 운동 30분+식단 기록으로 체중 5kg 감량", 4, "fitness");
+                "30일간 매일 운동+식단으로 건강한 몸을 만들어요!",
+                CrewType.SQUAD, CrewStatus.IN_PROGRESS, c1Start, c1End,
+                "매일 운동 30분+식단 기록으로 체중 5kg 감량", 4, "fitness");
 
         // 크루2: 영어 100일 챌린지 — 진행 중, 45일 경과
         LocalDate c2Start = LocalDate.of(2026, 3, 6);
         LocalDate c2End   = LocalDate.of(2026, 6, 13);
         Crew crew2 = createCrew(u5, "📚 영어 100일 완주 챌린지",
-            "100일 동안 매일 1시간, 꾸준함이 실력이 됩니다.",
-            CrewType.SQUAD, CrewStatus.IN_PROGRESS, c2Start, c2End,
-            "100일 매일 영어 공부로 토익 900점 달성", 3, "study");
+                "100일 동안 매일 1시간, 꾸준함이 실력이 됩니다.",
+                CrewType.SQUAD, CrewStatus.IN_PROGRESS, c2Start, c2End,
+                "100일 매일 영어 공부로 토익 900점 달성", 3, "study");
 
         // 크루3: 앱 개발 완주기 — 완료 (30일 전 종료)
         LocalDate c3Start = LocalDate.of(2026, 2, 19);
         LocalDate c3End   = LocalDate.of(2026, 3, 20);
         Crew crew3 = createCrew(u8, "🚀 1인 앱 개발 완주기",
-            "30일 만에 사이드 프로젝트를 기획-개발-배포까지!",
-            CrewType.SQUAD, CrewStatus.COMPLETED, c3Start, c3End,
-            "30일 안에 앱 개발 완성 및 배포", 2, "development");
+                "30일 만에 사이드 프로젝트를 기획-개발-배포까지!",
+                CrewType.SQUAD, CrewStatus.COMPLETED, c3Start, c3End,
+                "30일 안에 앱 개발 완성 및 배포", 2, "development");
 
         // ── 크루 멤버 등록 ────────────────────────────────────────
         joinCrew(crew1, u1, MemberRole.LEADER, c1Start);
@@ -136,44 +136,44 @@ public class DataInitializer {
 
         // u1 김민준 — 모범생 (19/20 = 95%)
         Goal g1u1 = createGoal(u1, crew1, "30일 건강 습관 만들기",
-            "매일 운동 30분+식단 기록으로 건강한 생활 습관 형성",
-            GoalType.TYPE_D, GoalStatus.GOAL_ACTIVE, c1Start, c1End);
+                "매일 운동 30분+식단 기록으로 건강한 생활 습관 형성",
+                GoalType.TYPE_D, GoalStatus.GOAL_ACTIVE, c1Start, c1End);
         Action a1u1 = makeAction(u1, g1u1, "매일 운동 30분",  "걷기·달리기·홈트 중 30분 이상", ActionKind.EXECUTION, 1);
         Action a2u1 = makeAction(u1, g1u1, "식단 기록하기",   "하루 세 끼 식단 기록",           ActionKind.EXECUTION, 2);
         boolean[] p1u1 = skipDays(d1, 15); // 15일만 미스
         applyCheckins(u1, g1u1, new Action[]{a1u1, a2u1}, c1Start, p1u1,
-            new String[]{"완료! 오늘도 꾸준히", "습관이 되어가고 있어요", "힘들었지만 해냈다!"}, d1);
+                new String[]{"완료! 오늘도 꾸준히", "습관이 되어가고 있어요", "힘들었지만 해냈다!"}, d1);
 
         // u2 이지원 — 평범 (12/20 = 60%)
         Goal g1u2 = createGoal(u2, crew1, "건강한 다이어트 습관",
-            "매일 조깅으로 체중 감량 목표",
-            GoalType.TYPE_D, GoalStatus.GOAL_ACTIVE, c1Start, c1End);
+                "매일 조깅으로 체중 감량 목표",
+                GoalType.TYPE_D, GoalStatus.GOAL_ACTIVE, c1Start, c1End);
         Action a1u2 = makeAction(u2, g1u2, "아침 조깅 30분",   "기상 후 30분 조깅", ActionKind.EXECUTION,   1);
         Action a2u2 = makeAction(u2, g1u2, "매일 체중 기록",   "아침 체중 측정 기록", ActionKind.MEASUREMENT, 2);
         boolean[] p1u2 = skipDays(d1, 2, 5, 7, 9, 12, 14, 17, 20);
         applyCheckins(u2, g1u2, new Action[]{a1u2, a2u2}, c1Start, p1u2,
-            new String[]{"조깅 완료!", "오늘 체중 체크 완료", "조금씩 줄고 있어요"}, d1);
+                new String[]{"조깅 완료!", "오늘 체중 체크 완료", "조금씩 줄고 있어요"}, d1);
 
         // u3 박서연 — 게으름 (5/20 = 25%)
         Goal g1u3 = createGoal(u3, crew1, "체중 5kg 감량",
-            "체중 65kg → 60kg 감량 목표",
-            GoalType.TYPE_A, GoalStatus.GOAL_ACTIVE, c1Start, c1End);
+                "체중 65kg → 60kg 감량 목표",
+                GoalType.TYPE_A, GoalStatus.GOAL_ACTIVE, c1Start, c1End);
         Action a1u3 = makeAction(u3, g1u3, "저녁 산책 20분", "저녁 식사 후 20분 산책", ActionKind.EXECUTION, 1);
         boolean[] p1u3 = skipDays(d1, 1,2,4,5,6,7,9,10,12,13,14,16,17,18,20);
         applyCheckins(u3, g1u3, new Action[]{a1u3}, c1Start, p1u3,
-            new String[]{"겨우 완료...", "오늘은 했어요", "힘드네요"}, d1);
+                new String[]{"겨우 완료...", "오늘은 했어요", "힘드네요"}, d1);
 
         // u4 한도윤 — 번아웃 (초반 9/10, 후반 2/10 = 55%)
         Goal g1u4 = createGoal(u4, crew1, "운동 루틴 만들기",
-            "홈트레이닝으로 체력 증진",
-            GoalType.TYPE_D, GoalStatus.GOAL_ACTIVE, c1Start, c1End);
+                "홈트레이닝으로 체력 증진",
+                GoalType.TYPE_D, GoalStatus.GOAL_ACTIVE, c1Start, c1End);
         Action a1u4 = makeAction(u4, g1u4, "홈트레이닝 20분",   "유튜브 홈트 영상 따라하기",  ActionKind.EXECUTION, 1);
         Action a2u4 = makeAction(u4, g1u4, "단백질 보충제 섭취", "운동 후 단백질 보충제 섭취", ActionKind.EXECUTION, 2);
         // 1~9일 체크인, 10일 미스, 11~12일 체크인, 13~20일은 대부분 미스 (13, 15일만)
         boolean[] p1u4 = {true,true,true,true,true,true,true,true,true,false,
-                          true,true,true,false,true,false,false,false,false,false};
+                true,true,true,false,true,false,false,false,false,false};
         applyCheckins(u4, g1u4, new Action[]{a1u4, a2u4}, c1Start, p1u4,
-            new String[]{"열심히 했어요!", "오늘도 완료", "지치기 시작했어요..."}, d1);
+                new String[]{"열심히 했어요!", "오늘도 완료", "지치기 시작했어요..."}, d1);
 
         // ══════════════════════════════════════════════════════════
         // 크루2 시나리오 (45일 경과)
@@ -182,18 +182,18 @@ public class DataInitializer {
 
         // u5 최준혁 — 꾸준 (41/45 ≈ 91%)
         Goal g2u5 = createGoal(u5, crew2, "토익 900점 달성",
-            "100일 영어 공부로 토익 900점 목표",
-            GoalType.TYPE_D, GoalStatus.GOAL_ACTIVE, c2Start, c2End);
+                "100일 영어 공부로 토익 900점 목표",
+                GoalType.TYPE_D, GoalStatus.GOAL_ACTIVE, c2Start, c2End);
         Action a1u5 = makeAction(u5, g2u5, "영어 단어 30개 암기", "매일 30개 단어+복습",       ActionKind.EXECUTION, 1);
         Action a2u5 = makeAction(u5, g2u5, "영어 듣기 30분",      "유튜브/팟캐스트 30분 듣기", ActionKind.EXECUTION, 2);
         boolean[] p2u5 = ratePattern(d2, 0.91);
         applyCheckins(u5, g2u5, new Action[]{a1u5, a2u5}, c2Start, p2u5,
-            new String[]{"영어 공부 완료!", "실력이 늘고 있어요", "꾸준히 하면 돼요"}, d2);
+                new String[]{"영어 공부 완료!", "실력이 늘고 있어요", "꾸준히 하면 돼요"}, d2);
 
         // u6 정수아 — 의지만 있는 타입 (초반↑ → 후반↓, 약 50%)
         Goal g2u6 = createGoal(u6, crew2, "영어 기초 마스터",
-            "단어·문법 공부로 영어 기초 다지기",
-            GoalType.TYPE_D, GoalStatus.GOAL_ACTIVE, c2Start, c2End);
+                "단어·문법 공부로 영어 기초 다지기",
+                GoalType.TYPE_D, GoalStatus.GOAL_ACTIVE, c2Start, c2End);
         Action a1u6 = makeAction(u6, g2u6, "영어 단어 20개 암기", "영어 단어 앱으로 20개 암기", ActionKind.EXECUTION, 1);
         // 구간별 패턴: 0~19 높음, 20~34 중간, 35~44 낮음
         boolean[] p2u6 = new boolean[d2];
@@ -201,17 +201,17 @@ public class DataInitializer {
         for (int i=20; i<35; i++) p2u6[i] = (i%3 != 0);
         for (int i=35; i<45; i++) p2u6[i] = (i==36 || i==40);
         applyCheckins(u6, g2u6, new Action[]{a1u6}, c2Start, p2u6,
-            new String[]{"단어 완료", "열심히 했어요", "요즘 바빠서..."}, d2);
+                new String[]{"단어 완료", "열심히 했어요", "요즘 바빠서..."}, d2);
 
         // u7 오채린 — 중간 (70%)
         Goal g2u7 = createGoal(u7, crew2, "영어 단어 누적 4,500개",
-            "100일간 매일 45개 단어 암기로 총 4,500개 달성",
-            GoalType.TYPE_B, GoalStatus.GOAL_ACTIVE, c2Start, c2End);
+                "100일간 매일 45개 단어 암기로 총 4,500개 달성",
+                GoalType.TYPE_B, GoalStatus.GOAL_ACTIVE, c2Start, c2End);
         Action a1u7 = makeAction(u7, g2u7, "영어 단어 45개 암기", "매일 45개 새 단어 암기",   ActionKind.EXECUTION, 1);
         Action a2u7 = makeAction(u7, g2u7, "영어 원서 10페이지",  "영어 원서 10페이지 읽기",   ActionKind.EXECUTION, 2);
         boolean[] p2u7 = ratePattern(d2, 0.70);
         applyCheckins(u7, g2u7, new Action[]{a1u7, a2u7}, c2Start, p2u7,
-            new String[]{"단어 완료!", "영어 원서 재미있어요", "오늘도 완료"}, d2);
+                new String[]{"단어 완료!", "영어 원서 재미있어요", "오늘도 완료"}, d2);
 
         // ══════════════════════════════════════════════════════════
         // 크루3 시나리오 (완료, 30일)
@@ -220,30 +220,30 @@ public class DataInitializer {
 
         // u8 윤재호 — 완주 (29/30 ≈ 97%)
         Goal g3u8 = createGoal(u8, crew3, "첫 iOS 앱 출시",
-            "30일 안에 앱 개발 완성 후 앱스토어 출시",
-            GoalType.TYPE_C, GoalStatus.COMPLETED, c3Start, c3End);
+                "30일 안에 앱 개발 완성 후 앱스토어 출시",
+                GoalType.TYPE_C, GoalStatus.COMPLETED, c3Start, c3End);
         Action a1u8 = makeAction(u8, g3u8, "코딩 2시간",    "매일 2시간 이상 개발",     ActionKind.EXECUTION, 1);
         Action a2u8 = makeAction(u8, g3u8, "git 커밋 1개+", "매일 최소 1커밋",          ActionKind.EXECUTION, 2);
         boolean[] p3u8 = skipDays(d3, 8);
         applyCheckins(u8, g3u8, new Action[]{a1u8, a2u8}, c3Start, p3u8,
-            new String[]{"커밋 완료! 앱 완성이 보인다", "오늘 기능 추가 완료", "배포 준비 중!"}, d3);
+                new String[]{"커밋 완료! 앱 완성이 보인다", "오늘 기능 추가 완료", "배포 준비 중!"}, d3);
 
         // u1 김민준 — 크루3 게스트 참여 (80%)
         Goal g3u1 = createGoal(u1, crew3, "웹 포트폴리오 사이트 완성",
-            "30일 안에 개인 포트폴리오 사이트 개발 및 배포",
-            GoalType.TYPE_C, GoalStatus.COMPLETED, c3Start, c3End);
+                "30일 안에 개인 포트폴리오 사이트 개발 및 배포",
+                GoalType.TYPE_C, GoalStatus.COMPLETED, c3Start, c3End);
         Action a1u1c3 = makeAction(u1, g3u1, "코딩 1시간+", "매일 1시간 이상 포트폴리오 개발", ActionKind.EXECUTION, 1);
         boolean[] p3u1 = ratePattern(d3, 0.80);
         applyCheckins(u1, g3u1, new Action[]{a1u1c3}, c3Start, p3u1,
-            new String[]{"오늘도 개발 완료!", "포트폴리오 점점 완성되네요", "배포 완료!"}, d3);
+                new String[]{"오늘도 개발 완료!", "포트폴리오 점점 완성되네요", "배포 완료!"}, d3);
 
         // ══════════════════════════════════════════════════════════
         // AI 개입 시나리오
         // ══════════════════════════════════════════════════════════
         seedAiScenarios(u3, g1u3, a1u3,         // 박서연: 초반 연속 실패 → 재설계 → 여전히 저조
-                        u4, g1u4, a1u4, a2u4,   // 한도윤: 후반 번아웃 → 재설계 → 미회복
-                        u6, g2u6, a1u6,          // 정수아: 후반 급락 → 실패 패턴 경고 → 진행 중
-                        c1Start, c2Start);
+                u4, g1u4, a1u4, a2u4,   // 한도윤: 후반 번아웃 → 재설계 → 미회복
+                u6, g2u6, a1u6,          // 정수아: 후반 급락 → 실패 패턴 경고 → 진행 중
+                c1Start, c2Start);
 
         log.info("[DataInitializer] ===== 시드 데이터 생성 완료 =====");
     }
@@ -442,36 +442,36 @@ public class DataInitializer {
     private User createUser(String username, String nickname, String email,
                             String phone, int vehicleLevel, String vehicleName) {
         User user = userRepository.save(User.builder()
-            .username(username)
-            .passwordHash(passwordEncoder.encode(DEFAULT_PASSWORD))
-            .email(email)
-            .role("ROLE_USER")
-            .nickname(nickname)
-            .vehicleLevel(vehicleLevel)
-            .vehicleName(vehicleName)
-            .energy(100)
-            .totalDistance(0L)
-            .currentStreak(0)
-            .longestStreak(0)
-            .consecutiveFailures(0)
-            .recoveryMode(false)
-            .aiAnalysisScore(BigDecimal.valueOf(1.00))
-            .morningBriefingTime(LocalTime.of(8, 0))
-            .phone(phone)
-            .build());
+                .username(username)
+                .passwordHash(passwordEncoder.encode(DEFAULT_PASSWORD))
+                .email(email)
+                .role("ROLE_USER")
+                .nickname(nickname)
+                .vehicleLevel(vehicleLevel)
+                .vehicleName(vehicleName)
+                .energy(100)
+                .totalDistance(0L)
+                .currentStreak(0)
+                .longestStreak(0)
+                .consecutiveFailures(0)
+                .recoveryMode(false)
+                .aiAnalysisScore(BigDecimal.valueOf(1.00))
+                .morningBriefingTime(LocalTime.of(8, 0))
+                .phone(phone)
+                .build());
 
         profileRepository.save(Profile.builder()
-            .memberId(user.getId())
-            .userHandle("@" + nickname)
-            .vehicleLevel(vehicleLevel)
-            .vehicleName(vehicleName)
-            .currentXp(0)
-            .maxXp(100)
-            .currentStreak(0)
-            .longestStreak(0)
-            .completedCheckinsCount(0)
-            .totalDistance(0.0)
-            .build());
+                .memberId(user.getId())
+                .userHandle("@" + nickname)
+                .vehicleLevel(vehicleLevel)
+                .vehicleName(vehicleName)
+                .currentXp(0)
+                .maxXp(100)
+                .currentStreak(0)
+                .longestStreak(0)
+                .completedCheckinsCount(0)
+                .totalDistance(0.0)
+                .build());
 
         return user;
     }
@@ -482,36 +482,36 @@ public class DataInitializer {
                             LocalDate startDate, LocalDate endDate,
                             String crewGoal, int memberCount, String trackTheme) {
         return crewRepository.save(Crew.builder()
-            .creator(creator)
-            .crewType(type)
-            .name(name)
-            .description(description)
-            .trackTheme(trackTheme)
-            .isPublic(true)
-            .maxMembers(10)
-            .currentMembersCount(memberCount)
-            .totalTeamDistance(0L)
-            .averageCompletionRate(BigDecimal.ZERO)
-            .recruitStartDate(startDate.minusDays(7))
-            .recruitEndDate(startDate.minusDays(1))
-            .startDate(startDate)
-            .endDate(endDate)
-            .status(status)
-            .crewGoal(crewGoal)
-            .build());
+                .creator(creator)
+                .crewType(type)
+                .name(name)
+                .description(description)
+                .trackTheme(trackTheme)
+                .isPublic(true)
+                .maxMembers(10)
+                .currentMembersCount(memberCount)
+                .totalTeamDistance(0L)
+                .averageCompletionRate(BigDecimal.ZERO)
+                .recruitStartDate(startDate.minusDays(7))
+                .recruitEndDate(startDate.minusDays(1))
+                .startDate(startDate)
+                .endDate(endDate)
+                .status(status)
+                .crewGoal(crewGoal)
+                .build());
     }
 
     // ── 크루 멤버 등록 ─────────────────────────────────────────────
     private void joinCrew(Crew crew, User user, MemberRole role, LocalDate joinDate) {
         crewMemberRepository.save(CrewMember.builder()
-            .workspace(crew)
-            .user(user)
-            .role(role)
-            .memberTotalDistance(0L)
-            .memberCompletionRate(BigDecimal.ZERO)
-            .memberRank(0)
-            .joinedAt(joinDate.atStartOfDay())
-            .build());
+                .workspace(crew)
+                .user(user)
+                .role(role)
+                .memberTotalDistance(0L)
+                .memberCompletionRate(BigDecimal.ZERO)
+                .memberRank(0)
+                .joinedAt(joinDate.atStartOfDay())
+                .build());
     }
 
     // ── 목표 생성 ─────────────────────────────────────────────────
@@ -519,44 +519,44 @@ public class DataInitializer {
                             GoalType goalType, GoalStatus status,
                             LocalDate startDate, LocalDate targetDate) {
         return goalRepository.save(Goal.builder()
-            .user(user)
-            .workspace(crew)
-            .goalType(goalType)
-            .title(title)
-            .description(description)
-            .status(status)
-            .isAiGenerated(false)
-            .completionRate(BigDecimal.ZERO)
-            .actionCompletionRate(BigDecimal.ZERO)
-            .outcomeProgressRate(BigDecimal.ZERO)
-            .startDate(startDate)
-            .targetDate(targetDate)
-            .build());
+                .user(user)
+                .workspace(crew)
+                .goalType(goalType)
+                .title(title)
+                .description(description)
+                .status(status)
+                .isAiGenerated(false)
+                .completionRate(BigDecimal.ZERO)
+                .actionCompletionRate(BigDecimal.ZERO)
+                .outcomeProgressRate(BigDecimal.ZERO)
+                .startDate(startDate)
+                .targetDate(targetDate)
+                .build());
     }
 
     // ── 액션 생성 ─────────────────────────────────────────────────
     private Action makeAction(User user, Goal goal, String title, String description,
                               ActionKind kind, int seq) {
         ActionStatus aStatus = (goal.getStatus() == GoalStatus.COMPLETED)
-            ? ActionStatus.COMPLETED : ActionStatus.ACTIVE;
+                ? ActionStatus.COMPLETED : ActionStatus.ACTIVE;
         return actionRepository.save(Action.builder()
-            .user(user)
-            .goal(goal)
-            .title(title)
-            .description(description)
-            .kind(kind)
-            .sequenceOrder(seq)
-            .verificationMethod("CHECK_ONLY")
-            .recurrenceRule("DAILY")
-            .difficultyLevel(2)
-            .status(aStatus)
-            .currentStreak(0)
-            .successfulCheckins(0)
-            .totalCheckins(0)
-            .completionRate(BigDecimal.ZERO)
-            .consecutiveFailures(0)
-            .nextCheckinDue(LocalDateTime.of(2026, 4, 20, 23, 59))
-            .build());
+                .user(user)
+                .goal(goal)
+                .title(title)
+                .description(description)
+                .kind(kind)
+                .sequenceOrder(seq)
+                .verificationMethod("CHECK_ONLY")
+                .recurrenceRule("DAILY")
+                .difficultyLevel(2)
+                .status(aStatus)
+                .currentStreak(0)
+                .successfulCheckins(0)
+                .totalCheckins(0)
+                .completionRate(BigDecimal.ZERO)
+                .consecutiveFailures(0)
+                .nextCheckinDue(LocalDateTime.of(2026, 4, 20, 23, 59))
+                .build());
     }
 
     // ── 체크인 일괄 생성 ───────────────────────────────────────────
@@ -572,30 +572,30 @@ public class DataInitializer {
 
             for (Action action : actions) {
                 DailyCheckinTask task = dailyCheckinTaskRepository.save(DailyCheckinTask.builder()
-                    .action(action)
-                    .goal(goal)
-                    .user(user)
-                    .taskDate(date)
-                    .title(action.getTitle())
-                    .description(action.getDescription())
-                    .actionKind(action.getKind())
-                    .verificationMethod(action.getVerificationMethod())
-                    .status(done ? ActionTaskStatusType.COMPLETED : ActionTaskStatusType.MISSED)
-                    .dueAt(date.atTime(23, 59))
-                    .completedAt(done ? date.atTime(19 + (day % 4), 30) : null)
-                    .build());
+                        .action(action)
+                        .goal(goal)
+                        .user(user)
+                        .taskDate(date)
+                        .title(action.getTitle())
+                        .description(action.getDescription())
+                        .actionKind(action.getKind())
+                        .verificationMethod(action.getVerificationMethod())
+                        .status(done ? ActionTaskStatusType.COMPLETED : ActionTaskStatusType.MISSED)
+                        .dueAt(date.atTime(23, 59))
+                        .completedAt(done ? date.atTime(19 + (day % 4), 30) : null)
+                        .build());
 
                 if (done) {
                     checkInRepository.save(CheckIn.builder()
-                        .task(task)
-                        .action(action)
-                        .user(user)
-                        .checkinDate(date)
-                        .note(notes[day % notes.length])
-                        .status(CheckInStatus.VERIFIED)
-                        .isLate(false)
-                        .distanceEarned(10L)
-                        .build());
+                            .task(task)
+                            .action(action)
+                            .user(user)
+                            .checkinDate(date)
+                            .note(notes[day % notes.length])
+                            .status(CheckInStatus.VERIFIED)
+                            .isLate(false)
+                            .distanceEarned(10L)
+                            .build());
                     totalDone++;
                     action.recordCheckIn(true);
                 } else {
@@ -609,8 +609,8 @@ public class DataInitializer {
         // 목표 완료율 반영
         if (total > 0) {
             BigDecimal rate = BigDecimal.valueOf(totalDone)
-                .divide(BigDecimal.valueOf(total), 2, RoundingMode.HALF_UP)
-                .multiply(BigDecimal.valueOf(100));
+                    .divide(BigDecimal.valueOf(total), 2, RoundingMode.HALF_UP)
+                    .multiply(BigDecimal.valueOf(100));
             goal.updateActionCompletionRate(rate);
             goal.updateCompletionRate(rate);
             goalRepository.save(goal);

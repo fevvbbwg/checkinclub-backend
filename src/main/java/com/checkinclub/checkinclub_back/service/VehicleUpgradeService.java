@@ -7,6 +7,7 @@ import com.checkinclub.checkinclub_back.domain.vehicle.VehicleUpgradedEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -14,20 +15,26 @@ public class VehicleUpgradeService {
 
     private final ApplicationEventPublisher eventPublisher;
 
+    /**
+     * 유저의 경험치를 바탕으로 레벨업 가능 여부를 체크하고 처리합니다.
+     * @param user 업그레이드 대상 유저
+     * @return VehicleUpgradeResult (업그레이드 여부 및 상세 정보)
+     */
+    @Transactional
     public VehicleUpgradeResult checkAndUpgrade(User user) {
-        // 1. 현재 누적 exp 기준 적정 레벨 계산
+        // 1. 현재 누적 exp를 기준으로 마스터 데이터에서 적정 레벨을 계산 [cite: 93, 94]
         VehicleLevel newLevel = VehicleLevel.getLevelByExp(user.getExp());
 
-        // 2. 계산된 레벨이 현재 레벨보다 높지 않으면 레벨업 안 함 (종료)
+        // 2. 새로운 레벨이 현재 레벨보다 높지 않으면 업그레이드하지 않고 결과 반환 [cite: 95]
         if (newLevel.getLevel() <= user.getVehicleLevel()) {
             return VehicleUpgradeResult.notUpgraded(user.getVehicleLevel(), user.getVehicleName());
         }
 
-        // 3. 레벨업 조건 충족 시 기존 레벨 백업 후 엔티티 업데이트
+        // 3. 레벨업 조건 충족 시: 기존 레벨 기록 후 유저 정보 업데이트
         int oldLevel = user.getVehicleLevel();
         user.updateVehicleInfo(newLevel.getLevel(), newLevel.getVehicleName());
 
-        // 4. 차량 업그레이드 스프링 이벤트 발행
+        // 4. 차량 업그레이드 이벤트 발행 (알림 시스템 등에서 구독 가능)
         eventPublisher.publishEvent(
                 new VehicleUpgradedEvent(
                         user.getId(),
@@ -37,6 +44,7 @@ public class VehicleUpgradeService {
                 )
         );
 
+        // 5. 업그레이드된 정보 반환
         return VehicleUpgradeResult.upgraded(newLevel.getLevel(), newLevel.getVehicleName());
     }
 }

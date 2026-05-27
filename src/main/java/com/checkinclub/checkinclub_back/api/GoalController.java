@@ -4,7 +4,9 @@ package com.checkinclub.checkinclub_back.api;
 import com.checkinclub.checkinclub_back.domain.personal.aiDesign.dto.GoalAIHistoryResponse;
 import com.checkinclub.checkinclub_back.domain.personal.aiDesign.service.AIDesignHistoryService;
 import com.checkinclub.checkinclub_back.domain.personal.goal.dto.request.GoalCreateRequest;
+import com.checkinclub.checkinclub_back.domain.personal.goal.dto.request.RetryGoalRequest;
 import com.checkinclub.checkinclub_back.domain.personal.goal.dto.response.*;
+import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalMedalService;
 import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalService;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionResponse;
 import com.checkinclub.checkinclub_back.domain.personal.raceResult.dto.response.RaceResultResponse;
@@ -26,6 +28,7 @@ import java.util.List;
 public class GoalController {
 
     private final GoalService goalService;
+    private final GoalMedalService goalMedalService;
     private final AIDesignHistoryService aiDesignHistoryService;
     private final RaceResultService raceResultService;
 
@@ -137,6 +140,17 @@ public class GoalController {
     public ResponseEntity<GoalResponse> completeGoal(@PathVariable Long goalId) {
         return ResponseEntity.ok(goalService.completeGoal(goalId));
     }
+
+    @PostMapping("/{goalId}/retry")
+    public ResponseEntity<ApiResponse<GoalResponse>> retryGoal(
+            @PathVariable Long goalId,
+            @RequestBody RetryGoalRequest request
+    ) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        GoalResponse response = goalMedalService.retryGoal(goalId, userId, request);
+        return ResponseEntity.ok(ApiResponse.success(response, "재도전 레이스가 생성되었습니다."));
+    }
+
     @GetMapping("/{goalId}/checkins")
     public ResponseEntity<ApiResponse<GoalCheckinsResponse>> getGoalCheckins(
             @PathVariable Long goalId

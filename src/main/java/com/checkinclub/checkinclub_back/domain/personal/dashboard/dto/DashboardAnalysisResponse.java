@@ -10,7 +10,6 @@ import java.util.List;
 @Builder
 public class DashboardAnalysisResponse {
 
-
     private Integer currentStreak;
     private Integer bestStreak;
     private Integer weekSuccessRate;
@@ -21,20 +20,20 @@ public class DashboardAnalysisResponse {
     private Long totalDistance;
     private String recentComment;
 
-
     private List<WeeklyCheckinDto> weeklyData;
     private List<WeeklyCheckinDto> monthlyData;
 
-
     private PatternDto pattern;
 
-
     private List<GoalRateDto> goalRates;
-
 
     private List<List<Boolean>> heatmap;
 
     private String aiGoodPoint;
     private String aiBadPoint;
     private String aiStrategy;
+
+    private Integer vehicleLevel;
+    private String vehicleName;
+    private Integer exp;
 }

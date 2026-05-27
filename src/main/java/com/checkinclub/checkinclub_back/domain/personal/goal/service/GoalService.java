@@ -324,8 +324,8 @@ public class GoalService {
     public GoalResponse completeGoal(Long goalId) {
         Goal goal = goalRepository.findById(goalId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.GOAL_NOT_FOUND));
-        goal.setStatus(GoalStatus.COMPLETED);
         goal.setCompletionRate(BigDecimal.valueOf(100));
+        goal.markCompleted();
         return toGoalResponse(goal);
     }
 
@@ -344,6 +344,12 @@ public class GoalService {
                 .status(goal.getStatus())
                 .isAiGenerated(goal.getIsAiGenerated())
                 .completionRate(goal.getCompletionRate())
+                .actionCompletionRate(goal.getActionCompletionRate())
+                .outcomeProgressRate(goal.getOutcomeProgressRate())
+                .medalType(goal.getMedalType())
+                .checkInRate(goal.getCheckInRate())
+                .isEvaluated(goal.getIsEvaluated())
+                .completedAt(goal.getCompletedAt())
                 .typeSpecificData(goal.getTypeSpecificData())
                 .startDate(goal.getStartDate())
                 .targetDate(goal.getTargetDate())

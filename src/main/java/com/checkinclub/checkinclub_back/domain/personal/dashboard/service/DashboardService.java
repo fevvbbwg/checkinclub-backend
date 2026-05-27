@@ -61,7 +61,6 @@ public class DashboardService {
         List<CheckIn> monthCheckins = checkInRepository
                 .findByUserIdAndCheckinDateBetween(userId, monthStart, today);
 
-
         long totalCheckins = checkInRepository.countByUserId(userId);
         long successCount = checkInRepository.countByUserIdAndStatus(userId, CheckInStatus.VERIFIED);
         long failCount = totalCheckins - successCount;
@@ -101,6 +100,10 @@ public class DashboardService {
                 .aiGoodPoint(aiGood)
                 .aiBadPoint(aiBad)
                 .aiStrategy(aiStrategy)
+                // 🚀 이 아래 3줄이 새롭게 추가된 부분입니다!
+                .vehicleLevel(user.getVehicleLevel() != null ? user.getVehicleLevel() : 1)
+                .vehicleName(user.getVehicleName() != null ? user.getVehicleName() : "낡은 카트")
+                .exp(user.getExp() != null ? user.getExp() : 0)
                 .build();
     }
 

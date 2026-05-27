@@ -50,6 +50,7 @@ import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.Acti
 import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalType;
+import com.checkinclub.checkinclub_back.domain.personal.goal.enums.MedalType;
 import lombok.Builder;
 import lombok.Data;
 
@@ -73,6 +74,12 @@ public class GoalResponse {
     private GoalStatus status;
     private Boolean isAiGenerated;
     private BigDecimal completionRate;
+    private BigDecimal actionCompletionRate;
+    private BigDecimal outcomeProgressRate;
+    private MedalType medalType;
+    private BigDecimal checkInRate;
+    private Boolean isEvaluated;
+    private LocalDateTime completedAt;
     private Map<String, Object> typeSpecificData;
     private LocalDate startDate;
     private LocalDate targetDate;
@@ -96,6 +103,12 @@ public class GoalResponse {
                 .status(goal.getStatus())
                 .isAiGenerated(goal.getIsAiGenerated())
                 .completionRate(goal.getCompletionRate())
+                .actionCompletionRate(goal.getActionCompletionRate())
+                .outcomeProgressRate(goal.getOutcomeProgressRate())
+                .medalType(goal.getMedalType())
+                .checkInRate(goal.getCheckInRate())
+                .isEvaluated(goal.getIsEvaluated())
+                .completedAt(goal.getCompletedAt())
                 .typeSpecificData(goal.getTypeSpecificData())
                 .startDate(goal.getStartDate())
                 .targetDate(goal.getTargetDate())

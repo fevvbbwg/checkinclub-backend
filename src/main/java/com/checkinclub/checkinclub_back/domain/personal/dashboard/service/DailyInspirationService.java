@@ -9,11 +9,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DataIntegrityViolationException; // 추가
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import java.time.Duration; // ⭐ 타임아웃을 위해 추가
 import java.time.LocalDate;
 import java.util.Optional;
 
@@ -38,24 +39,26 @@ public class DailyInspirationService {
             return convertToResponse(existing.get());
         }
 
-        // 2. 데이터가 없는 경우 새로 생성 로직 시작
+        // 2. 데이터가 없는 경우 새로 생성 로직 시작 (외부 API 실패 시 사용할 기본값)
         String quote = "Success is not final, failure is not fatal: it is the courage to continue that counts.";
         String author = "Winston Churchill";
 
         try {
+            // ⭐ 타임아웃 3초 설정: 3초 안에 응답 없으면 바로 에러 내고 기본 명언으로 넘어가게 함
             String response = webClient.get()
                     .uri("https://zenquotes.io/api/today")
                     .retrieve()
                     .bodyToMono(String.class)
-                    .block();
+                    .block(Duration.ofSeconds(3));
 
             JsonNode root = objectMapper.readTree(response);
-            if (root.isArray() && !root.isEmpty()) {
+            if (root != null && root.isArray() && !root.isEmpty()) {
                 quote = root.get(0).path("q").asText();
                 author = root.get(0).path("a").asText();
             }
         } catch (Exception e) {
-            log.error("Failed to fetch quote from ZenQuotes", e);
+            // 외부 API 지연/장애는 치명적이지 않으므로 warn 레벨로 간단히 메시지만 로그에 남김
+            log.warn("ZenQuotes 명언을 가져오는데 실패했습니다. 기본 명언을 사용합니다. 원인: {}", e.getMessage());
         }
 
         int streak = user.getCurrentStreak() != null ? user.getCurrentStreak() : 0;

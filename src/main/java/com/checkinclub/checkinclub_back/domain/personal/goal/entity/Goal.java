@@ -1,9 +1,9 @@
-
 package com.checkinclub.checkinclub_back.domain.personal.goal.entity;
 
 import com.checkinclub.checkinclub_back.domain.personal.goal.converter.GoalStatusConverter;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalType;
+import com.checkinclub.checkinclub_back.domain.personal.goal.enums.MedalType;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
 import com.checkinclub.checkinclub_back.global.common.BaseEntity;
@@ -14,6 +14,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.Map;
@@ -71,6 +72,21 @@ public class Goal extends BaseEntity {
     @Builder.Default
     private BigDecimal completionRate = BigDecimal.ZERO;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "medal_type", length = 20)
+    private MedalType medalType;
+
+    @Column(name = "check_in_rate", precision = 5, scale = 2)
+    private BigDecimal checkInRate;
+
+    @Column(name = "completed_at")
+    private LocalDateTime completedAt;
+
+    // 수정된 부분: columnDefinition 추가
+    @Column(name = "is_evaluated", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private Boolean isEvaluated = false;
+
     /** 코스 수행률: EXECUTION 액션들의 체크인 완료 비율 */
     @Column(name = "action_completion_rate", precision = 5, scale = 2)
     @Builder.Default
@@ -122,15 +138,6 @@ public class Goal extends BaseEntity {
         return daysRemaining + "일 남았어요. 꾸준히 달려봐요!";
     }
 
-//    public String getProgressMessage() {
-//        if (this.status == GoalStatus.COMPLETED) return "완주를 축하합니다! ";
-//        if (this.status == GoalStatus.DELETED) return "중단된 레이스입니다.";
-//        double rate = this.completionRate.doubleValue();
-//        if (rate >= 80) return "피니시 라인이 보입니다! 마지막 스퍼트! ";
-//        if (rate >= 50) return "절반의 고개를 넘었습니다. 계속 달려요! ";
-//        return "순조로운 레이스입니다. 체크인을 잊지 마세요! ";
-//    }
-
     public void softDelete() {
         this.status = GoalStatus.DELETED;
     }
@@ -142,13 +149,17 @@ public class Goal extends BaseEntity {
         else this.completionRate = newRate;
 
         if (this.completionRate.compareTo(BigDecimal.valueOf(100)) >= 0) {
-            this.status = GoalStatus.COMPLETED;
+            markCompleted();
         }
     }
 
     public void updateActionCompletionRate(BigDecimal newRate) {
         if (newRate == null) return;
         this.actionCompletionRate = clampRate(newRate);
+
+        if (this.actionCompletionRate.compareTo(BigDecimal.valueOf(100)) >= 0) {
+            markCompleted();
+        }
     }
 
     public void updateOutcomeProgressRate(BigDecimal newRate) {
@@ -156,7 +167,27 @@ public class Goal extends BaseEntity {
         this.outcomeProgressRate = clampRate(newRate);
 
         if (this.outcomeProgressRate.compareTo(BigDecimal.valueOf(100)) >= 0) {
-            this.status = GoalStatus.COMPLETED;
+            markCompleted();
+        }
+    }
+
+    public boolean isCompletedForEvaluation() {
+        return this.status == GoalStatus.COMPLETED
+                || this.completionRate.compareTo(BigDecimal.valueOf(100)) >= 0
+                || this.actionCompletionRate.compareTo(BigDecimal.valueOf(100)) >= 0
+                || this.outcomeProgressRate.compareTo(BigDecimal.valueOf(100)) >= 0;
+    }
+
+    public boolean isEarlyCompleted() {
+        return this.completedAt != null
+                && this.targetDate != null
+                && this.completedAt.toLocalDate().isBefore(this.targetDate);
+    }
+
+    public void markCompleted() {
+        this.status = GoalStatus.COMPLETED;
+        if (this.completedAt == null) {
+            this.completedAt = LocalDateTime.now();
         }
     }
 

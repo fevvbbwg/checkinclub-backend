@@ -5,7 +5,6 @@ import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.global.common.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
-
 import java.time.LocalDateTime;
 
 @Entity
@@ -18,7 +17,6 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @Builder
 public class Notification extends BaseEntity {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "notification_id")
@@ -31,22 +29,39 @@ public class Notification extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "type", nullable = false, length = 30)
     private NotificationType type;
-
     @Column(nullable = false, length = 100)
+
     private String title;
 
+
+
     @Column(nullable = false, length = 500)
+
     private String body;
 
+
+
     @Column(name = "deep_link", length = 200)
+
     private String deepLink;
 
+
+
     @Column(name = "read_at")
+
     private LocalDateTime readAt;
 
+
+
     public void markAsRead() {
+
         if (this.readAt == null) {
+
             this.readAt = LocalDateTime.now();
+
         }
+
     }
+
 }
+

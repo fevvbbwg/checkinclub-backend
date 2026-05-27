@@ -28,4 +28,23 @@ public interface GoalRepository  extends JpaRepository<Goal, Long> {
 
     @Query("SELECT g FROM Goal g WHERE g.user.id = :userId AND g.workspace.id = :workspaceId AND g.status != 'DELETED'")
     java.util.Optional<Goal> findByUserIdAndWorkspaceId(@Param("userId") Long userId, @Param("workspaceId") Long workspaceId);
+
+    @Query("""
+            SELECT g
+            FROM Goal g
+            WHERE g.targetDate < :today
+              AND g.isEvaluated = false
+              AND g.status <> com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus.DELETED
+            ORDER BY g.targetDate ASC, g.id ASC
+            """)
+    List<Goal> findFinishedGoalsNotEvaluated(@Param("today") LocalDate today);
+
+    @Query("""
+            SELECT g
+            FROM Goal g
+            WHERE g.user.id = :userId
+              AND g.status <> com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus.DELETED
+            ORDER BY COALESCE(g.originalGoalId, g.id) ASC, g.startDate ASC, g.id ASC
+            """)
+    List<Goal> findHistoryGoalsByUserId(@Param("userId") Long userId);
 }

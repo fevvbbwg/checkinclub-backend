@@ -1,17 +1,19 @@
 package com.checkinclub.checkinclub_back.api;
 
+import com.checkinclub.checkinclub_back.domain.personal.goal.dto.response.GoalHistoryResponse;
+import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalMedalService;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.FindIdRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.FindPasswordRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.LoginRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.PushTokenRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.SignupRequest;
-import com.checkinclub.checkinclub_back.global.security.SecurityUtil;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.FindIdResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.FindPasswordResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.LogoutResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.UserResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.service.UserService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
+import com.checkinclub.checkinclub_back.global.security.SecurityUtil;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
 
     private final UserService userService;
+    private final GoalMedalService goalMedalService;
 
     @PostMapping("/signup")
     public ApiResponse<UserResponse> signup(@Valid @RequestBody SignupRequest signupRequest) {
@@ -53,6 +56,12 @@ public class UserController {
         Long userId = SecurityUtil.getCurrentUserId();
         userService.updatePushToken(userId, request.getPushToken());
         return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/{userId}/goals/history")
+    public ApiResponse<GoalHistoryResponse> getGoalHistory(@PathVariable Long userId) {
+        GoalHistoryResponse response = goalMedalService.getGoalHistory(userId);
+        return ApiResponse.success(response, "유저 레이스 이력을 조회했습니다.");
     }
 
     @GetMapping("/test")
