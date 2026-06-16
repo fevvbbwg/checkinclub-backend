@@ -29,12 +29,18 @@ public class GoalStatusConverter implements AttributeConverter<GoalStatus, Strin
         }
 
         return switch (dbData) {
-            case "GOAL_ACTIVE" -> GoalStatus.GOAL_ACTIVE;
-            case "READY" -> GoalStatus.GOAL_READY;
+            case "GOAL_ACTIVE", "ACTIVE" -> GoalStatus.GOAL_ACTIVE;
+            case "READY", "GOAL_READY" -> GoalStatus.GOAL_READY;
             case "PAUSED" -> GoalStatus.PAUSED;
             case "COMPLETED" -> GoalStatus.COMPLETED;
             case "DELETED" -> GoalStatus.DELETED;
-            default -> throw new IllegalArgumentException("Unknown goal status: " + dbData);
+            default -> {
+                try {
+                    yield GoalStatus.valueOf(dbData);
+                } catch (IllegalArgumentException e) {
+                    yield null;
+                }
+            }
         };
     }
 }

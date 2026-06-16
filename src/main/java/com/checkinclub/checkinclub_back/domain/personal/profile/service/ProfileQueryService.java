@@ -42,36 +42,50 @@ public class ProfileQueryService {
                 .count();
 
         long completedCheckinsCount = checkInFeedRepository.countByUserId(userId);
-        List<CrewMember> crewMembers = crewMemberRepository.findByUserIdOrderByJoinedAtDesc(userId);
 
-        List<ProfileCrewResponse> crews = crewMembers.stream()
-                .map(member -> ProfileCrewResponse.builder()
-                        .crewId(member.getWorkspace().getId())
-                        .crewName(member.getWorkspace().getName())
-                        .role(member.getRole())
-                        .currentMembersCount(member.getWorkspace().getCurrentMembersCount())
-                        .maxMembers(member.getWorkspace().getMaxMembers())
-                        .totalTeamDistance(member.getWorkspace().getTotalTeamDistance())
-                        .progress(member.getWorkspace().getAverageCompletionRate().intValue() + "%")
-                        .build())
-                .toList();
+        List<ProfileCrewResponse> crews = List.of();
+        ProfileMostActiveCrewResponse mostActiveCrew = null;
+        try {
+            List<CrewMember> crewMembers = crewMemberRepository.findByUserIdOrderByJoinedAtDesc(userId);
 
-        ProfileMostActiveCrewResponse mostActiveCrew = crewMembers.stream()
-                .max(Comparator.comparing(member -> member.getWorkspace().getTotalTeamDistance()))
-                .map(member -> ProfileMostActiveCrewResponse.builder()
-                        .crewId(member.getWorkspace().getId())
-                        .crewName(member.getWorkspace().getName())
-                        .recentCheckins("최근 체크인 " + member.getWorkspace().getCurrentMembersCount() + "명 참여")
-                        .stats(List.of(
-                                new ProfileStatItemResponse(member.getWorkspace().getAverageCompletionRate().intValue() + "%", "진행률"),
-                                new ProfileStatItemResponse(String.valueOf(member.getWorkspace().getCurrentMembersCount()), "멤버"),
-                                new ProfileStatItemResponse(String.valueOf(Math.max(member.getMemberRank(), 1)), "순위")
-                        ))
-                        .build())
-                .orElse(null);
+            crews = crewMembers.stream()
+                    .filter(member -> member.getWorkspace() != null)
+                    .map(member -> ProfileCrewResponse.builder()
+                            .crewId(member.getWorkspace().getId())
+                            .crewName(member.getWorkspace().getName())
+                            .role(member.getRole())
+                            .currentMembersCount(member.getWorkspace().getCurrentMembersCount())
+                            .maxMembers(member.getWorkspace().getMaxMembers())
+                            .totalTeamDistance(safeLong(member.getWorkspace().getTotalTeamDistance()))
+                            .progress(safeRate(member.getWorkspace().getAverageCompletionRate()) + "%")
+                            .build())
+                    .toList();
+
+            mostActiveCrew = crewMembers.stream()
+                    .filter(member -> member.getWorkspace() != null)
+                    .max(Comparator.comparing(member -> safeLong(member.getWorkspace().getTotalTeamDistance())))
+                    .map(member -> ProfileMostActiveCrewResponse.builder()
+                            .crewId(member.getWorkspace().getId())
+                            .crewName(member.getWorkspace().getName())
+                            .recentCheckins("최근 체크인 " + member.getWorkspace().getCurrentMembersCount() + "명 참여")
+                            .stats(List.of(
+                                    new ProfileStatItemResponse(safeRate(member.getWorkspace().getAverageCompletionRate()) + "%", "진행률"),
+                                    new ProfileStatItemResponse(String.valueOf(member.getWorkspace().getCurrentMembersCount()), "멤버"),
+                                    new ProfileStatItemResponse(String.valueOf(Math.max(member.getMemberRank() == null ? 1 : member.getMemberRank(), 1)), "순위")
+                            ))
+                            .build())
+                    .orElse(null);
+        } catch (Exception e) {
+            crews = List.of();
+            mostActiveCrew = null;
+        }
+
+        int streak = safeInt(user.getCurrentStreak());
+        long totalDist = safeLong(user.getTotalDistance());
+        int vehicleLvl = Math.max(safeInt(user.getVehicleLevel()), 1);
 
         List<ProfileStatItemResponse> stats = List.of(
-                new ProfileStatItemResponse(String.valueOf(user.getCurrentStreak()), "연속 출석"),
+                new ProfileStatItemResponse(String.valueOf(streak), "연속 출석"),
                 new ProfileStatItemResponse(String.valueOf(completedCheckinsCount), "완료한 체크인"),
                 new ProfileStatItemResponse(String.valueOf(activeGoalsCount), "진행 중 목표"),
                 new ProfileStatItemResponse(String.valueOf(completedGoalsCount), "완료 목표")
@@ -84,14 +98,14 @@ public class ProfileQueryService {
                 .email(user.getEmail())
                 .profileImageUrl(user.getProfileImageUrl())
                 .userHandle("@" + user.getUsername())
-                .vehicleLevel(user.getVehicleLevel())
+                .vehicleLevel(vehicleLvl)
                 .vehicleName(user.getVehicleName())
-                .totalDistance(user.getTotalDistance())
-                .currentStreak(user.getCurrentStreak())
-                .longestStreak(user.getLongestStreak())
-                .energy(user.getEnergy())
-                .currentXp(Math.toIntExact(user.getTotalDistance()))
-                .maxXp(user.getVehicleLevel() * 1000)
+                .totalDistance(totalDist)
+                .currentStreak(streak)
+                .longestStreak(safeInt(user.getLongestStreak()))
+                .energy(safeInt(user.getEnergy()))
+                .currentXp((int) totalDist)
+                .maxXp(vehicleLvl * 1000)
                 .completedCheckinsCount(completedCheckinsCount)
                 .activeGoalsCount(activeGoalsCount)
                 .completedGoalsCount(completedGoalsCount)
@@ -99,5 +113,17 @@ public class ProfileQueryService {
                 .crews(crews)
                 .mostActiveCrew(mostActiveCrew)
                 .build();
+    }
+
+    private static int safeInt(Integer v) {
+        return v == null ? 0 : v;
+    }
+
+    private static long safeLong(Long v) {
+        return v == null ? 0L : v;
+    }
+
+    private static int safeRate(java.math.BigDecimal v) {
+        return v == null ? 0 : v.intValue();
     }
 }
