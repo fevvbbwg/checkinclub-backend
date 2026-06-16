@@ -30,6 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.checkinclub.checkinclub_back.domain.personal.activityLog.service.ActivityLogService;
 import com.checkinclub.checkinclub_back.domain.personal.activityLog.enums.ActivityType;
 import com.checkinclub.checkinclub_back.infra.image.UnsplashImageService;
+import com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService;
+import com.checkinclub.checkinclub_back.domain.personal.notification.enums.NotificationType;
+import java.util.List;
 import java.util.Map;
 
 import java.time.LocalDateTime;
@@ -49,6 +52,28 @@ public class CrewCommandService {
     private final GoalService goalService;
     private final UnsplashImageService unsplashImageService;
     private final CrewNoticeRepository crewNoticeRepository;
+    private final NotificationCommandService notificationCommandService;
+
+    private void notifyCrewMembersOnJoin(Crew crew, User newMember) {
+        try {
+            String nick = newMember.getNickname() != null ? newMember.getNickname() : "새 멤버";
+            List<CrewMember> members = crewMemberRepository.findByWorkspaceIdOrderByJoinedAtAsc(crew.getId());
+            for (CrewMember m : members) {
+                User u = m.getUser();
+                if (u == null || u.getId().equals(newMember.getId())) {
+                    continue;
+                }
+                notificationCommandService.notify(
+                        u,
+                        NotificationType.CREW_ACTIVITY,
+                        crew.getName() + " 새 소식",
+                        nick + "님이 크루에 합류했어요! 환영해주세요 🎉",
+                        "/crew"
+                );
+            }
+        } catch (Exception ignored) {
+        }
+    }
 
     public CrewCreateResponse createCrew(Long userId, CrewCreateRequest request) {
         User creator = getUser(userId);
@@ -137,6 +162,8 @@ public class CrewCommandService {
 
         goalService.createCrewGoal(userId, crew, null);
 
+        notifyCrewMembersOnJoin(crew, user);
+
         return CrewJoinResponse.builder()
                 .crewId(crew.getId())
                 .crewName(crew.getName())
@@ -172,6 +199,8 @@ public class CrewCommandService {
                 "crewId", crew.getId(),
                 "crewName", crew.getName()
         ));
+
+        notifyCrewMembersOnJoin(crew, user);
 
         return CrewJoinResponse.builder()
                 .crewId(crew.getId())
