@@ -2,6 +2,7 @@ package com.checkinclub.checkinclub_back.api;
 
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.request.ActionUpdateRequest;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.request.CourseDesignRequest;
+import com.checkinclub.checkinclub_back.domain.personal.action.dto.request.CustomActionsRequest;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionCandidateGroupResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionDetailResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionResponse;
@@ -27,6 +28,16 @@ public class ActionController {
         List<ActionResponse> response = actionService.generateActions(goalId, false);
         return ResponseEntity.ok(
                 ApiResponse.raceSuccess(response, "AI 감독관이 레이스 코스를 설계했습니다!")
+        );
+    }
+
+    @PostMapping("/{goalId}/actions/custom")
+    public ResponseEntity<ApiResponse<List<ActionResponse>>> createCustomActions(
+            @PathVariable Long goalId,
+            @RequestBody CustomActionsRequest request) {
+        List<ActionResponse> response = actionService.createCustomActions(goalId, request);
+        return ResponseEntity.ok(
+                ApiResponse.raceSuccess(response, "내 코스를 만들었어요!")
         );
     }
 

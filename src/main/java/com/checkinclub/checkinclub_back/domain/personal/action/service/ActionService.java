@@ -2,6 +2,7 @@ package com.checkinclub.checkinclub_back.domain.personal.action.service;
 
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.request.ActionUpdateRequest;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.request.CourseDesignRequest;
+import com.checkinclub.checkinclub_back.domain.personal.action.dto.request.CustomActionsRequest;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionCandidateGroupResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionDetailResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionResponse;
@@ -384,6 +385,32 @@ public class ActionService {
                 .rationale(action.getRationale())
                 .checkInHistory(history)
                 .build();
+    }
+
+    @Transactional
+    public List<ActionResponse> createCustomActions(Long goalId, CustomActionsRequest request) {
+        Goal goal = getGoal(goalId);
+        List<ActionResponse> result = new ArrayList<>();
+        int order = 0;
+        if (request.getActions() != null) {
+            for (CustomActionsRequest.ActionItem item : request.getActions()) {
+                Action action = Action.builder()
+                        .goal(goal)
+                        .user(goal.getUser())
+                        .title(item.getTitle() == null ? "오늘 실천하기" : item.getTitle())
+                        .description(item.getDescription() == null ? "" : item.getDescription())
+                        .verificationGuide(item.getVerificationGuide() == null ? "완료 후 체크인" : item.getVerificationGuide())
+                        .verificationMethod(parseVerificationMethod(null, ActionKind.EXECUTION))
+                        .recurrenceRule(item.getRecurrenceRule() == null ? DAILY_RULE : item.getRecurrenceRule())
+                        .difficultyLevel(item.getDifficultyLevel() == null ? 2 : item.getDifficultyLevel())
+                        .kind(ActionKind.EXECUTION)
+                        .sequenceOrder(order++)
+                        .nextCheckinDue(calculateInitialCheckinDue(goal))
+                        .build();
+                result.add(ActionResponse.from(actionRepository.save(action)));
+            }
+        }
+        return result;
     }
 
     private Goal getGoal(Long goalId) {

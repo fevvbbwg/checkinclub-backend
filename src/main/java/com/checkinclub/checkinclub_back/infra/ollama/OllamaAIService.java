@@ -306,6 +306,23 @@ public class OllamaAIService {
         return callAi(prompt);
     }
 
+    public String analyzeUserPattern(String userContext) {
+        String prompt = String.format("""
+                레이싱 코치(AI 감독관) 입장에서 사용자의 목표 수행 성향을 분석해 진단을 JSON으로만 응답하세요. 마크다운 없이 순수 JSON만.
+
+                사용자 정보/성향: %s
+
+                응답 형식 (이 JSON 구조 그대로):
+                {
+                  "summary": "이 사용자를 한 문장으로 요약 (한국어, 따뜻한 레이싱 코치 말투)",
+                  "insights": ["핵심 인사이트 2~3개 (집중되는 시간대, 페이스가 떨어지는 지점, 한 번에 잘 유지되는 행동 수 등 구체적으로, 각 한 문장, 한국어)"],
+                  "suggestion": "다음 코스를 어떻게 설계하면 좋을지 한 줄 제안 (한국어)"
+                }
+                """, userContext);
+
+        return callAi(prompt);
+    }
+
     //체크인 피드백 생성
     public String generateCheckinFeedback(String actionTitle, int streak) {
         String prompt = String.format("""
