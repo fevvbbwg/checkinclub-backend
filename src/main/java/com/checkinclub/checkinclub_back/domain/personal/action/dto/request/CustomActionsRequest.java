@@ -18,5 +18,8 @@ public class CustomActionsRequest {
         private String verificationGuide;
         private String recurrenceRule;
         private Integer difficultyLevel;
+        private String kind;
+        private String verificationMethod;
+        private String milestoneName;
     }
 }

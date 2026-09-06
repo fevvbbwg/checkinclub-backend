@@ -106,7 +106,8 @@ public class CheckInService {
                     userId,
                     task.getTaskDate()
             );
-        } else {
+        }
+        if (action.getGoal() != null) {
             goalProgressService.recalculateGoalRate(action.getGoal());
         }
 
@@ -117,6 +118,7 @@ public class CheckInService {
         ExpGainResult expResult = expService.gainExp(user, 10, ExpSource.DAILY_CHECK_IN);
 
         notifyCrewMembers(user, action.getGoal().getWorkspace());
+        notifyRemainingToday(user, task);
 
         log.info("체크인 완료: {} -> {}일 연속, 현재 차량 레벨: {}", action.getTitle(), action.getCurrentStreak(), user.getVehicleLevel());
 
@@ -183,6 +185,7 @@ public class CheckInService {
                 .task(task)
                 .action(action)
                 .user(user)
+                .checkinDate(task.getTaskDate())
                 .valueReported(request != null ? request.getValueReported() : null)
                 .note(request != null ? request.getNote() : null)
                 .proofImageUrl(uploadedImageUrl)
@@ -205,6 +208,33 @@ public class CheckInService {
     private void rewardUser(User user) {
         user.completeRace(10L);
         userRepository.save(user);
+    }
+
+    private void notifyRemainingToday(User user, DailyCheckinTask justDone) {
+        try {
+            List<DailyCheckinTask> todays = dailyCheckinTaskRepository
+                    .findByUserIdAndTaskDateOrderByCreatedAtAsc(user.getId(), justDone.getTaskDate());
+            long remaining = todays.stream().filter(t -> !t.isCompleted()).count();
+
+            String title;
+            String body;
+            if (remaining <= 0) {
+                title = "오늘 체크인 모두 완료! 🏁";
+                body = "오늘 할 체크인을 전부 끝냈어요. 최고의 페이스예요!";
+            } else {
+                title = "체크인 " + remaining + "개 남았어요";
+                body = "'" + justDone.getTitle() + "' 완료! 오늘 남은 체크인 " + remaining + "개를 마저 달려볼까요?";
+            }
+            notificationCommandService.notify(
+                    user,
+                    NotificationType.CHECKIN_STATUS,
+                    title,
+                    body,
+                    "/main/MainScreen"
+            );
+        } catch (Exception e) {
+            log.warn("남은 체크인 알림 생성 실패: {}", e.getMessage());
+        }
     }
 
     private void notifyCrewMembers(User actor, Crew crew) {

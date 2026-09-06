@@ -13,6 +13,7 @@ public class GoalCreateRequest {
     private GoalType goalType;
     private String title;
     private String description;
+    private String category;
     private String raceCourse;
     private Map<String, Object> typeSpecificData;
     private LocalDate targetDate;

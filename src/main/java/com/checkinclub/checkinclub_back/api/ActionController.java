@@ -1,9 +1,11 @@
 package com.checkinclub.checkinclub_back.api;
 
+import com.checkinclub.checkinclub_back.domain.personal.action.dto.request.ActionClassifyRequest;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.request.ActionUpdateRequest;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.request.CourseDesignRequest;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.request.CustomActionsRequest;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionCandidateGroupResponse;
+import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionClassifyResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionDetailResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.service.ActionService;
@@ -28,6 +30,15 @@ public class ActionController {
         List<ActionResponse> response = actionService.generateActions(goalId, false);
         return ResponseEntity.ok(
                 ApiResponse.raceSuccess(response, "AI 감독관이 레이스 코스를 설계했습니다!")
+        );
+    }
+
+    @PostMapping("/classify")
+    public ResponseEntity<ApiResponse<ActionClassifyResponse>> classifyActions(
+            @RequestBody ActionClassifyRequest request) {
+        ActionClassifyResponse response = actionService.classifyActions(request);
+        return ResponseEntity.ok(
+                ApiResponse.raceSuccess(response, "행동을 분류했어요!")
         );
     }
 

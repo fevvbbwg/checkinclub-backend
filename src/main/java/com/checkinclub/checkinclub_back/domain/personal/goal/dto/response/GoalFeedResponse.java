@@ -13,9 +13,13 @@ import java.util.List;
 @Builder
 public class GoalFeedResponse {
     private Long goalId;
+    private Long crewId;
+    private String crewName;
     private String goalTitle;
     private String goalType;
+    private String status;
     private Integer completionRate;
+    private Integer checkInRate;
     private LocalDate targetDate;
     private Long daysRemaining;
     private String progressMessage;

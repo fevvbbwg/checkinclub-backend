@@ -164,17 +164,54 @@ public class GoalProgressService {
             BigDecimal actionRate = calcActionCompletionRate(goal);
             BigDecimal normalizedAction = actionRate.setScale(1, RoundingMode.HALF_UP);
 
+            // 체크인율 = 지금까지 한 체크인 수 / (전체 일수 × 일일 행동 수)
+            BigDecimal checkInRate = calcCheckInRate(goal).setScale(1, RoundingMode.HALF_UP);
+
             goal.updateOutcomeProgressRate(normalizedOutcome);
             goal.updateActionCompletionRate(normalizedAction);
             goal.updateCompletionRate(normalizedOutcome);
+            goal.setCheckInRate(checkInRate);
+
+            // 목표 달성 = 전체 체크인 완료(체크인율 100%) → 자동 완주
+            if (checkInRate.compareTo(BigDecimal.valueOf(100)) >= 0
+                    && goal.getStatus() == com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus.GOAL_ACTIVE) {
+                goal.markCompleted();
+            }
+
             goalRepository.save(goal);
 
-            log.info("Goal 진행률 재계산 완료 | goalId={} | outcomeRate={}% | actionRate={}%",
-                    goal.getId(), normalizedOutcome, normalizedAction);
+            log.info("Goal 진행률 재계산 완료 | goalId={} | outcomeRate={}% | actionRate={}% | checkInRate={}%",
+                    goal.getId(), normalizedOutcome, normalizedAction, checkInRate);
         } catch (Exception e) {
             log.warn("Goal 달성률 재계산 실패 | goalId={} | error={}", goal.getId(), e.getMessage());
             throw e;
         }
+    }
+
+    private BigDecimal calcCheckInRate(Goal goal) {
+        if (goal.getStartDate() == null || goal.getTargetDate() == null) {
+            return BigDecimal.ZERO;
+        }
+        List<Action> actions = actionRepository.findByGoalId(goal.getId())
+                .stream()
+                .filter(a -> a.getStatus() == ActionStatus.ACTIVE)
+                .toList();
+        if (actions.isEmpty()) {
+            return BigDecimal.ZERO;
+        }
+        long totalDays = java.time.temporal.ChronoUnit.DAYS.between(goal.getStartDate(), goal.getTargetDate()) + 1;
+        if (totalDays <= 0) {
+            return BigDecimal.ZERO;
+        }
+        long totalPossible = totalDays * actions.size();
+        if (totalPossible <= 0) {
+            return BigDecimal.ZERO;
+        }
+        long done = actions.stream()
+                .mapToLong(a -> a.getSuccessfulCheckins() == null ? 0 : a.getSuccessfulCheckins())
+                .sum();
+        double rate = ((double) done / (double) totalPossible) * 100;
+        return clampPercent(rate);
     }
 
     private BigDecimal calcActionCompletionRate(Goal goal) {

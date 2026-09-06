@@ -57,6 +57,9 @@ public class Goal extends BaseEntity {
     @Column(name = "race_course", length = 100)
     private String raceCourse;
 
+    @Column(name = "category", length = 50)
+    private String category;
+
     @Convert(converter = GoalStatusConverter.class)
     @Builder.Default
     private GoalStatus status = GoalStatus.GOAL_ACTIVE;
@@ -147,28 +150,16 @@ public class Goal extends BaseEntity {
         if (newRate.compareTo(BigDecimal.ZERO) < 0) this.completionRate = BigDecimal.ZERO;
         else if (newRate.compareTo(BigDecimal.valueOf(100)) > 0) this.completionRate = BigDecimal.valueOf(100);
         else this.completionRate = newRate;
-
-        if (this.completionRate.compareTo(BigDecimal.valueOf(100)) >= 0) {
-            markCompleted();
-        }
     }
 
     public void updateActionCompletionRate(BigDecimal newRate) {
         if (newRate == null) return;
         this.actionCompletionRate = clampRate(newRate);
-
-        if (this.actionCompletionRate.compareTo(BigDecimal.valueOf(100)) >= 0) {
-            markCompleted();
-        }
     }
 
     public void updateOutcomeProgressRate(BigDecimal newRate) {
         if (newRate == null) return;
         this.outcomeProgressRate = clampRate(newRate);
-
-        if (this.outcomeProgressRate.compareTo(BigDecimal.valueOf(100)) >= 0) {
-            markCompleted();
-        }
     }
 
     public boolean isCompletedForEvaluation() {

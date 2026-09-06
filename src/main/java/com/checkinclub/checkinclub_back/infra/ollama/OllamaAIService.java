@@ -27,15 +27,27 @@ public class OllamaAIService {
 
 
     public String callAi(String prompt) {
-        try {
-            Map<String, Object> requestBody = Map.of(
-                    "model", model,
-                    "messages", List.of(
-                            Map.of("role", "user", "content", prompt)
-                    ),
-                    "stream", false
-            );
+        return send(buildBody(prompt, false));
+    }
 
+    public String callAiJson(String prompt) {
+        return send(buildBody(prompt, true));
+    }
+
+    private Map<String, Object> buildBody(String prompt, boolean jsonMode) {
+        Map<String, Object> body = new java.util.HashMap<>();
+        body.put("model", model);
+        body.put("messages", List.of(Map.of("role", "user", "content", prompt)));
+        body.put("stream", false);
+        body.put("options", Map.of("temperature", 0.2));
+        if (jsonMode) {
+            body.put("format", "json");
+        }
+        return body;
+    }
+
+    private String send(Map<String, Object> requestBody) {
+        try {
             String response = webClient.post()
                     .uri(apiUrl)
                     .header("Content-Type", "application/json")
@@ -93,7 +105,111 @@ public class OllamaAIService {
                 반드시 JSON만 출력 (``` 금지)
                 """, userGoal, userContext);
 
-        return callAi(prompt);
+        return callAiJson(prompt);
+    }
+
+    // 목표를 SMART 5원칙으로 검증하고, 미달이면 정량화된 구체 목표로 다시 제안
+    public String validateAndRefineGoal(String userGoal, String userContext, String startDate, String targetDate) {
+        String prompt = String.format("""
+                당신은 CheckInClub의 AI 감독관입니다.
+                사용자가 입력한 목표가 '객관적으로 달성 여부를 판정할 수 있는 목표'인지 SMART 5원칙으로 평가하고,
+                하나라도 미달이면 반드시 숫자/단위/기한이 들어간 구체적 목표로 다시 설계하세요.
+                반드시 JSON만 응답하세요. 마크다운 없이 순수 JSON만.
+
+                사용자 원본 목표: "%s"
+                사용자 상황: %s
+                목표 기간: %s ~ %s
+
+                SMART 5원칙:
+                - SPECIFIC(구체성): 무엇을 할지 명확한가
+                - MEASURABLE(측정가능성): 숫자/단위로 측정 가능한가 (가장 중요)
+                - ACHIEVABLE(달성가능성): 기간/상황상 현실적으로 가능한가
+                - RELEVANT(관련성): 사용자 동기/맥락과 연결되는가
+                - TIME_BOUND(기한): 기한이 명확한가
+
+                응답 형식:
+                {
+                  "isValid": true,
+                  "score": 0,
+                  "principleChecks": [
+                    {"key":"SPECIFIC","label":"구체성","passed":true,"reason":"한 문장"},
+                    {"key":"MEASURABLE","label":"측정가능성","passed":true,"reason":"한 문장"},
+                    {"key":"ACHIEVABLE","label":"달성가능성","passed":true,"reason":"한 문장"},
+                    {"key":"RELEVANT","label":"관련성","passed":true,"reason":"한 문장"},
+                    {"key":"TIME_BOUND","label":"기한","passed":true,"reason":"한 문장"}
+                  ],
+                  "refinedGoal": {
+                    "title": "정량화된 구체 목표 문장",
+                    "metric": "측정 지표명",
+                    "unit": "단위",
+                    "targetValue": 0,
+                    "currentValue": 0,
+                    "durationDays": 0,
+                    "rationale": "왜 이렇게 바꿨는지 한 문장"
+                  },
+                  "clarifyingQuestion": ""
+                }
+
+                규칙:
+                - isValid는 5원칙이 모두 passed=true일 때만 true
+                - MEASURABLE은 숫자/단위가 명확할 때만 passed=true
+                - refinedGoal은 isValid가 false든 true든 항상 채울 것(원본이 좋으면 정형화만)
+                - refinedGoal.title은 반드시 숫자 + 단위 + 기한을 포함 (예: "4주 안에 5km를 30분 내에 달리기", "한 달간 매일 영단어 30개 외우기")
+                - [주제 유지 필수] refinedGoal은 사용자 원본 목표와 '동일한 주제/영역'이어야 한다. 원본에 없는 활동(명상, 독서, 러닝 등)으로 주제를 바꾸지 말고, 오직 측정 방식만 정량화할 것. (예: 원본이 "다이어트"면 명상이 아니라 체중/식단/운동 수치로)
+                - 추상적 단어(열심히/꾸준히/많이/적당히/노력) 절대 금지
+                - 현재값 등 핵심 숫자를 모를 때만 clarifyingQuestion에 사용자에게 물을 단 하나의 질문 작성(없으면 빈 문자열)
+                - 한국어로만, JSON만 출력 (``` 금지)
+                """,
+                userGoal,
+                userContext != null ? userContext : "정보 없음",
+                startDate != null ? startDate : "미정",
+                targetDate != null ? targetDate : "미정"
+        );
+
+        return callAiJson(prompt);
+    }
+
+    // 사용자가 직접 입력한 행동들을 측정형/노력형으로 분류 (제목은 절대 수정하지 않음)
+    public String classifyActions(String goalTitle, String titlesJoined, String userContext) {
+        String prompt = String.format("""
+                당신은 CheckInClub의 AI 감독관입니다.
+                사용자가 직접 입력한 행동(액션)들을 분석해, 각 행동을 '측정형(MEASUREMENT)' 또는 '노력형(EXECUTION)'으로 분류하세요.
+                반드시 JSON만 응답하세요. 마크다운 없이 순수 JSON만.
+
+                목표: "%s"
+                사용자 상황: %s
+                사용자가 입력한 행동 목록 (한 줄에 하나씩):
+                %s
+
+                분류 기준:
+                - MEASUREMENT(측정형): 결과/수치를 재서 결승선 진척을 확인하는 행동 (예: 체중 측정, 모의고사 점수, 달린 거리 기록)
+                - EXECUTION(노력형): 매일 실천하는 노력 행동, O/X로 확인 (예: 30분 걷기, 식단 사진 찍기, 단어 외우기)
+
+                응답 형식:
+                {
+                  "items": [
+                    {
+                      "title": "입력한 행동 제목 원문 그대로 (절대 수정/번역/요약 금지)",
+                      "kind": "MEASUREMENT 또는 EXECUTION",
+                      "verificationMethod": "NUMERIC_ONLY(측정형) 또는 CHECK_ONLY(노력형)",
+                      "verificationGuide": "이 행동을 어떻게 인증하는지 한 문장",
+                      "milestoneName": "측정형이면 체크포인트 이름(예: 체중 측정), 노력형이면 빈 문자열"
+                    }
+                  ]
+                }
+
+                규칙:
+                - items 배열은 입력한 행동 개수와 정확히 같아야 하고, 순서도 동일해야 함
+                - title은 입력 원문을 그대로 복사 (한 글자도 바꾸지 말 것)
+                - MEASUREMENT면 verificationMethod=NUMERIC_ONLY, EXECUTION이면 CHECK_ONLY
+                - 한국어로만, JSON만 출력 (``` 금지)
+                """,
+                goalTitle != null ? goalTitle : "목표",
+                userContext != null ? userContext : "정보 없음",
+                titlesJoined
+        );
+
+        return callAiJson(prompt);
     }
 
     //액션 생성
@@ -155,11 +271,14 @@ public class OllamaAIService {
             - 3단계(MEASUREMENT): 목표 달성 수치를 확인하는 '체크포인트'. 반드시 숫자를 입력할 수 있는 형태여야 함 (예: 아침 공복 체중 측정하기 71.5kg, 모의고사 점수 기록하기 85점)
             - 모든 액션은 반드시 DAILY (매일 인증)
             - 레이싱 도구/용어를 적절히 섞어 몰입감을 줄 것 (예: 엔진, 트랙, 피트인, 스퍼트)
+            - [정량화 필수]: 모든 액션의 title에는 반드시 '숫자 + 단위'가 들어가야 함 (예: "스쿼트 20개", "물 1.5L 마시기", "영단어 30개 외우기"). 숫자가 없는 액션은 금지.
+            - [매일 루틴]: 모든 액션은 매일 같은 방식으로 반복 실천 가능한 루틴 행동이어야 함. 일회성/추상 행동 금지.
+            - verificationGuide는 그 숫자를 어떻게 확인하는지 명확히 (예: "완료한 개수 입력", "측정한 kg 입력")
             - 한국어로만 응답
             - JSON만 출력 (``` 금지)
             """, goalTitle, goalType, typeDataJson, userContext);
 
-        return callAi(prompt);
+        return callAiJson(prompt);
     }
 
     // 액션 후보 3세트 생성
@@ -235,13 +354,15 @@ public class OllamaAIService {
             - 3가지 코스는 서로 다른 접근 방식으로 구성 (예: 강도 낮음/중간/높음, 아침형/저녁형, 혼자/도구활용 등)
             - 각 코스는 반드시 3개 액션 (EXECUTION x2 + MEASUREMENT x1)
             - EXECUTION 액션은 구체적이고 객관적인 행동 (모호한 표현 금지)
+            - [정량화 필수]: 모든 액션 title에 '숫자 + 단위' 포함 (예: "스쿼트 20개", "물 1.5L"). 숫자 없는 액션 금지.
+            - [매일 루틴]: 모든 액션은 매일 반복 실천 가능한 루틴 행동
             - 1단계: 쉬운 워밍업, 2단계: 핵심 행동, 3단계: 수치 측정
             - 모든 액션은 DAILY
             - 한국어로만 응답
             - JSON만 출력 (``` 금지)
             """, goalTitle, goalType, typeDataJson, userContext);
 
-        return callAi(prompt);
+        return callAiJson(prompt);
     }
 
     // 추가 설문 생성
@@ -320,7 +441,7 @@ public class OllamaAIService {
                 }
                 """, userContext);
 
-        return callAi(prompt);
+        return callAiJson(prompt);
     }
 
     //체크인 피드백 생성

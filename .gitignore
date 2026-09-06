@@ -35,3 +35,9 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### 로컬 데이터 / 도구 산출물 ###
+minio_data/
+uploads/
+graphify-out/
+.claude/

@@ -8,5 +8,8 @@ public enum NotificationType {
     CREW_ACTIVITY,
     COMMENT,
     REACTION,
+    GOAL_CREATED,
+    CREW_CREATED,
+    COURSE_DESIGNED,
     SYSTEM
 }

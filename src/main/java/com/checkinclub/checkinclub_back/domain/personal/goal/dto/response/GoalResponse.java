@@ -70,6 +70,7 @@ public class GoalResponse {
     private GoalType goalType;
     private String title;
     private String description;
+    private String category;
     private String raceCourse;
     private GoalStatus status;
     private Boolean isAiGenerated;
@@ -99,6 +100,7 @@ public class GoalResponse {
                 .goalType(goal.getGoalType())
                 .title(goal.getTitle())
                 .description(goal.getDescription())
+                .category(goal.getCategory())
                 .raceCourse(goal.getRaceCourse())
                 .status(goal.getStatus())
                 .isAiGenerated(goal.getIsAiGenerated())

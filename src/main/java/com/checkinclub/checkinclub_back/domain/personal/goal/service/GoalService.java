@@ -12,6 +12,7 @@ import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.Daily
 import com.checkinclub.checkinclub_back.domain.personal.goal.dto.GoalDayTaskItemDto;
 import com.checkinclub.checkinclub_back.domain.personal.goal.dto.GoalHeatmapDayDto;
 import com.checkinclub.checkinclub_back.domain.personal.goal.dto.request.GoalCreateRequest;
+import com.checkinclub.checkinclub_back.domain.personal.goal.dto.request.GoalValidationRequest;
 import com.checkinclub.checkinclub_back.domain.personal.goal.dto.response.*;
 import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
 import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
@@ -57,6 +58,7 @@ public class GoalService {
     private final CheckInRepository checkInRepository;
     private final ActionService actionService;
     private final com.checkinclub.checkinclub_back.domain.social.crew.repository.CrewRepository crewRepository;
+    private final com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService notificationCommandService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Transactional
@@ -114,17 +116,25 @@ public class GoalService {
             log.warn("AI 감독관 타입 분석 파싱 실패, 기본값 TYPE_D 적용: {}", e.getMessage());
         }
 
+        LocalDate goalStart = request.getStartDate() != null
+                ? request.getStartDate()
+                : LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        LocalDate goalTarget = request.getTargetDate() != null
+                ? request.getTargetDate()
+                : goalStart.plusDays(30);
+
         Goal savedGoal = goalRepository.save(
                 Goal.builder()
                         .user(user)
                         .goalType(goalType)
                         .title(request.getTitle())
                         .description(request.getDescription())
+                        .category(request.getCategory())
                         .raceCourse(raceCourse)
                         .typeSpecificData(typeSpecificData)
                         .isAiGenerated(true)
-                        .startDate(request.getStartDate())
-                        .targetDate(request.getTargetDate())
+                        .startDate(goalStart)
+                        .targetDate(goalTarget)
                         .build()
         );
 
@@ -144,7 +154,94 @@ public class GoalService {
 
         log.info("사용자 목표 생성 완료 -> {} -> {}", savedGoal.getTitle(), savedGoal.getGoalType());
 
+        notificationCommandService.notify(
+                user,
+                com.checkinclub.checkinclub_back.domain.personal.notification.enums.NotificationType.GOAL_CREATED,
+                "새 목표 등록",
+                "'" + savedGoal.getTitle() + "' 레이스를 시작했어요!",
+                "/goal/" + savedGoal.getId()
+        );
+
         return toGoalResponse(savedGoal);
+    }
+
+    // 내 목표 카테고리 목록 (중복 제거)
+    public List<String> getMyCategories(Long userId) {
+        return goalRepository.findDistinctCategoriesByUserId(userId);
+    }
+
+    // 목표를 SMART 5원칙으로 검증하고, 미달이면 정량화된 구체 목표를 제안
+    public GoalValidationResponse validateAndRefineGoal(Long userId, GoalValidationRequest request) {
+        String contextSummary = userContextService.getPromptSummary(userId);
+        String fullContext = contextSummary;
+        if (request.getUserContext() != null && !request.getUserContext().isBlank()) {
+            fullContext += "\n추가 입력: " + request.getUserContext();
+        }
+
+        try {
+            String aiRaw = aiService.validateAndRefineGoal(
+                    request.getTitle(),
+                    fullContext,
+                    request.getStartDate() != null ? request.getStartDate().toString() : null,
+                    request.getTargetDate() != null ? request.getTargetDate().toString() : null
+            );
+            log.info("목표 검증 원본 응답: {}", aiRaw);
+
+            String cleaned = aiRaw
+                    .replaceAll("(?s)```json\\s*", "")
+                    .replaceAll("```", "")
+                    .trim();
+
+            JsonNode node = objectMapper.readTree(cleaned);
+
+            List<PrincipleCheck> checks = new ArrayList<>();
+            for (JsonNode c : node.path("principleChecks")) {
+                checks.add(PrincipleCheck.builder()
+                        .key(c.path("key").asText(""))
+                        .label(c.path("label").asText(""))
+                        .passed(c.path("passed").asBoolean(false))
+                        .reason(c.path("reason").asText(""))
+                        .build());
+            }
+
+            RefinedGoalDto refined = null;
+            JsonNode r = node.path("refinedGoal");
+            if (!r.isMissingNode() && r.hasNonNull("title")) {
+                refined = RefinedGoalDto.builder()
+                        .title(r.path("title").asText(""))
+                        .metric(r.path("metric").asText(""))
+                        .unit(r.path("unit").asText(""))
+                        .targetValue(r.path("targetValue").isNumber() ? r.path("targetValue").asDouble() : null)
+                        .currentValue(r.path("currentValue").isNumber() ? r.path("currentValue").asDouble() : null)
+                        .durationDays(r.path("durationDays").isNumber() ? r.path("durationDays").asInt() : null)
+                        .rationale(r.path("rationale").asText(""))
+                        .build();
+            }
+
+            boolean valid = node.path("isValid").asBoolean(false);
+            int score = node.path("score").isNumber() ? node.path("score").asInt() : (valid ? 90 : 50);
+
+            return GoalValidationResponse.builder()
+                    .isValid(valid)
+                    .score(score)
+                    .principleChecks(checks)
+                    .refinedGoal(refined)
+                    .clarifyingQuestion(node.path("clarifyingQuestion").asText(""))
+                    .build();
+
+        } catch (Exception e) {
+            log.warn("목표 검증 파싱 실패, 안전 기본값 반환: {}", e.getMessage());
+            return GoalValidationResponse.builder()
+                    .isValid(false)
+                    .score(50)
+                    .principleChecks(new ArrayList<>())
+                    .refinedGoal(RefinedGoalDto.builder()
+                            .title(request.getTitle())
+                            .rationale("AI 분석에 실패해 원본 목표를 그대로 사용해요. 숫자와 기한을 직접 넣어 구체화해 주세요.")
+                            .build())
+                    .clarifyingQuestion("이 목표를 숫자로 측정한다면 어떤 단위와 목표치인가요?")
+                    .build();
+        }
     }
 
     @Transactional
@@ -187,7 +284,9 @@ public class GoalService {
                         .user(user)
                         .workspace(crew)
                         .goalType(goalType)
-                        .title("[" + crew.getName() + "] 연동 미션")
+                        .title(crew.getCrewGoal() != null && !crew.getCrewGoal().isBlank()
+                                ? crew.getCrewGoal()
+                                : crew.getName())
                         .description(crew.getCrewGoal() + " 달성을 위해 코치가 짜준 설계")
                         .raceCourse(raceCourse)
                         .typeSpecificData(typeSpecificData)
@@ -340,6 +439,7 @@ public class GoalService {
                 .goalType(goal.getGoalType())
                 .title(goal.getTitle())
                 .description(goal.getDescription())
+                .category(goal.getCategory())
                 .raceCourse(goal.getRaceCourse())
                 .status(goal.getStatus())
                 .isAiGenerated(goal.getIsAiGenerated())
@@ -458,9 +558,13 @@ public class GoalService {
 
         return GoalFeedResponse.builder()
                 .goalId(goal.getId())
+                .crewId(goal.getWorkspace() != null ? goal.getWorkspace().getId() : null)
+                .crewName(goal.getWorkspace() != null ? goal.getWorkspace().getName() : null)
                 .goalTitle(goal.getTitle())
                 .goalType(goal.getGoalType() != null ? goal.getGoalType().name() : null)
+                .status(goal.getStatus() != null ? goal.getStatus().name() : null)
                 .completionRate(goal.getCompletionRate() != null ? goal.getCompletionRate().intValue() : 0)
+                .checkInRate(goal.getCheckInRate() != null ? goal.getCheckInRate().intValue() : 0)
                 .startDate(goal.getStartDate())
                 .targetDate(goal.getTargetDate())
                 .daysRemaining(goal.getDaysRemaining())
@@ -478,7 +582,7 @@ public class GoalService {
         validateGoalOwner(goal, userId);
         validateGoalPeriod(goal.getStartDate(), goal.getTargetDate());
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
         LocalDate startDate = goal.getStartDate();
         LocalDate endDate = goal.getTargetDate();
 

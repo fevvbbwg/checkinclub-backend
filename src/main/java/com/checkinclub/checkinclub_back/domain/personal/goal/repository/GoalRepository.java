@@ -26,6 +26,9 @@ public interface GoalRepository  extends JpaRepository<Goal, Long> {
     @Query("SELECT g FROM Goal g WHERE g.user.id = :userId AND g.status = 'ACTIVE' ORDER BY g.completionRate DESC")
     List<Goal> findActiveGoalsOrderByCompletionRate(@Param("userId") Long userId);
 
+    @Query("SELECT DISTINCT g.category FROM Goal g WHERE g.user.id = :userId AND g.category IS NOT NULL AND g.category <> '' ORDER BY g.category")
+    List<String> findDistinctCategoriesByUserId(@Param("userId") Long userId);
+
     @Query("SELECT g FROM Goal g WHERE g.user.id = :userId AND g.workspace.id = :workspaceId AND g.status != 'DELETED'")
     java.util.Optional<Goal> findByUserIdAndWorkspaceId(@Param("userId") Long userId, @Param("workspaceId") Long workspaceId);
 

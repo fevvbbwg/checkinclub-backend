@@ -7,6 +7,8 @@ import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.Acti
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionDetailResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.entity.Action;
+import com.checkinclub.checkinclub_back.domain.personal.action.dto.request.ActionClassifyRequest;
+import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionClassifyResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionKind;
 import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionStatus;
 import com.checkinclub.checkinclub_back.domain.personal.action.repository.ActionRepository;
@@ -50,6 +52,7 @@ public class ActionService {
     private final CheckInRepository checkInRepository;
     private final ObjectMapper objectMapper;
     private final OllamaAIService aiService;
+    private final com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService notificationCommandService;
 
     @Transactional
     public List<ActionResponse> generateActions(Long goalId, boolean reset) {
@@ -394,23 +397,73 @@ public class ActionService {
         int order = 0;
         if (request.getActions() != null) {
             for (CustomActionsRequest.ActionItem item : request.getActions()) {
+                ActionKind kind = parseActionKind(item.getKind());
+                String verificationMethod = item.getVerificationMethod() != null
+                        ? item.getVerificationMethod()
+                        : parseVerificationMethod(null, kind);
                 Action action = Action.builder()
                         .goal(goal)
                         .user(goal.getUser())
                         .title(item.getTitle() == null ? "오늘 실천하기" : item.getTitle())
                         .description(item.getDescription() == null ? "" : item.getDescription())
                         .verificationGuide(item.getVerificationGuide() == null ? "완료 후 체크인" : item.getVerificationGuide())
-                        .verificationMethod(parseVerificationMethod(null, ActionKind.EXECUTION))
+                        .verificationMethod(verificationMethod)
+                        .milestoneName(item.getMilestoneName())
                         .recurrenceRule(item.getRecurrenceRule() == null ? DAILY_RULE : item.getRecurrenceRule())
                         .difficultyLevel(item.getDifficultyLevel() == null ? 2 : item.getDifficultyLevel())
-                        .kind(ActionKind.EXECUTION)
+                        .kind(kind)
                         .sequenceOrder(order++)
                         .nextCheckinDue(calculateInitialCheckinDue(goal))
                         .build();
                 result.add(ActionResponse.from(actionRepository.save(action)));
             }
         }
+        if (!result.isEmpty()) {
+            notificationCommandService.notify(
+                    goal.getUser(),
+                    com.checkinclub.checkinclub_back.domain.personal.notification.enums.NotificationType.COURSE_DESIGNED,
+                    "코스 설계 완료",
+                    "'" + goal.getTitle() + "'에 행동 " + result.size() + "개로 코스를 짰어요.",
+                    "/goal/" + goal.getId()
+            );
+        }
         return result;
+    }
+
+    public ActionClassifyResponse classifyActions(ActionClassifyRequest request) {
+        List<String> titles = request.getTitles() == null ? new ArrayList<>() : request.getTitles();
+        List<ActionClassifyResponse.Item> items = new ArrayList<>();
+
+        JsonNode aiItems = null;
+        try {
+            String joined = String.join("\n", titles);
+            String raw = aiService.classifyActions(request.getGoalTitle(), joined, null);
+            String cleaned = raw.replaceAll("(?s)```json\\s*", "").replaceAll("```", "").trim();
+            aiItems = objectMapper.readTree(cleaned).path("items");
+        } catch (Exception e) {
+            log.warn("행동 분류 실패, 기본값(EXECUTION) 사용: {}", e.getMessage());
+        }
+
+        for (int i = 0; i < titles.size(); i++) {
+            String title = titles.get(i);
+            JsonNode n = (aiItems != null && aiItems.isArray() && i < aiItems.size()) ? aiItems.get(i) : null;
+            ActionKind kind = n != null ? parseActionKind(n.path("kind").asText("EXECUTION")) : ActionKind.EXECUTION;
+            String vm = n != null && !n.path("verificationMethod").asText("").isBlank()
+                    ? n.path("verificationMethod").asText()
+                    : (kind == ActionKind.MEASUREMENT ? "NUMERIC_ONLY" : "CHECK_ONLY");
+            String guide = n != null ? n.path("verificationGuide").asText("") : "";
+            String milestone = n != null ? n.path("milestoneName").asText("") : "";
+            items.add(ActionClassifyResponse.Item.builder()
+                    .title(title)
+                    .kind(kind.name())
+                    .verificationMethod(vm)
+                    .verificationGuide(guide.isBlank()
+                            ? (kind == ActionKind.MEASUREMENT ? "수치를 입력해 인증" : "완료 후 체크인")
+                            : guide)
+                    .milestoneName(kind == ActionKind.MEASUREMENT ? (milestone.isBlank() ? title : milestone) : "")
+                    .build());
+        }
+        return ActionClassifyResponse.builder().items(items).build();
     }
 
     private Goal getGoal(Long goalId) {

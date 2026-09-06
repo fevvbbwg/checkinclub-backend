@@ -74,7 +74,7 @@ public class DataInitializer {
     @PostConstruct
     @Transactional
     public void init() {
-        if (userRepository.existsByUsername("kim_minjun")) {
+        if (userRepository.existsByUsername("godlife_racer")) {
             log.info("[DataInitializer] 시드 데이터가 이미 존재합니다. 건너뜁니다.");
             return;
         }
@@ -82,14 +82,14 @@ public class DataInitializer {
         log.info("[DataInitializer] ===== 시나리오 시드 데이터 생성 시작 =====");
 
         // ── 사용자 8명 생성 ──────────────────────────────────────
-        User u1 = createUser("kim_minjun",  "김민준",  "minjun@test.com",  "01011111111", 15, "sport racer");
-        User u2 = createUser("lee_jiwon",   "이지원",  "jiwon@test.com",   "01022222222",  8, "cruiser");
-        User u3 = createUser("park_seoyeon","박서연",  "seoyeon@test.com", "01033333333",  3, "starter cart");
-        User u4 = createUser("han_doyun",   "한도윤",  "doyun@test.com",   "01044444444",  6, "city bike");
-        User u5 = createUser("choi_junhyuk","최준혁",  "junhyuk@test.com", "01055555555", 12, "turbo racer");
-        User u6 = createUser("jung_sua",    "정수아",  "sua@test.com",     "01066666666",  5, "cruiser");
-        User u7 = createUser("oh_chaerin",  "오채린",  "chaerin@test.com", "01077777777",  7, "city bike");
-        User u8 = createUser("yun_jaeho",   "윤재호",  "jaeho@test.com",   "01088888888", 20, "pro racer");
+        User u1 = createUser("godlife_racer","갓생레이서",      "godlife@test.com", "01011111111", 15, "sport racer",  "https://i.pravatar.cc/240?img=12");
+        User u2 = createUser("lee_jiwon",   "작심삼일졸업생",  "jiwon@test.com",   "01022222222",  8, "cruiser",      "https://i.pravatar.cc/240?img=5");
+        User u3 = createUser("park_seoyeon","이불밖은위험해",  "seoyeon@test.com", "01033333333",  3, "starter cart", "https://i.pravatar.cc/240?img=49");
+        User u4 = createUser("han_doyun",   "번아웃피트인",    "doyun@test.com",   "01044444444",  6, "city bike",    "https://i.pravatar.cc/240?img=33");
+        User u5 = createUser("choi_junhyuk","토익만렙가즈아",  "junhyuk@test.com", "01055555555", 12, "turbo racer",  "https://i.pravatar.cc/240?img=15");
+        User u6 = createUser("jung_sua",    "단어암기탈주범",  "sua@test.com",     "01066666666",  5, "cruiser",      "https://i.pravatar.cc/240?img=47");
+        User u7 = createUser("oh_chaerin",  "리스닝귀호강",    "chaerin@test.com", "01077777777",  7, "city bike",    "https://i.pravatar.cc/240?img=44");
+        User u8 = createUser("yun_jaeho",   "배포완료세리머니","jaeho@test.com",   "01088888888", 20, "pro racer",    "https://i.pravatar.cc/240?img=68");
 
         // ── 크루 3개 생성 ─────────────────────────────────────────
         // 크루1: 30일 다이어트 레이스 — 진행 중, 20일 경과
@@ -98,7 +98,8 @@ public class DataInitializer {
         Crew crew1 = createCrew(u1, "💪 30일 다이어트 레이스",
                 "30일간 매일 운동+식단으로 건강한 몸을 만들어요!",
                 CrewType.SQUAD, CrewStatus.IN_PROGRESS, c1Start, c1End,
-                "매일 운동 30분+식단 기록으로 체중 5kg 감량", 4, "fitness");
+                "매일 운동 30분+식단 기록으로 체중 5kg 감량", 4, "fitness",
+                "https://picsum.photos/seed/crew_fitness/800/450");
 
         // 크루2: 영어 100일 챌린지 — 진행 중, 45일 경과
         LocalDate c2Start = LocalDate.of(2026, 3, 6);
@@ -106,7 +107,8 @@ public class DataInitializer {
         Crew crew2 = createCrew(u5, "📚 영어 100일 완주 챌린지",
                 "100일 동안 매일 1시간, 꾸준함이 실력이 됩니다.",
                 CrewType.SQUAD, CrewStatus.IN_PROGRESS, c2Start, c2End,
-                "100일 매일 영어 공부로 토익 900점 달성", 3, "study");
+                "100일 매일 영어 공부로 토익 900점 달성", 3, "study",
+                "https://picsum.photos/seed/crew_study/800/450");
 
         // 크루3: 앱 개발 완주기 — 완료 (30일 전 종료)
         LocalDate c3Start = LocalDate.of(2026, 2, 19);
@@ -114,7 +116,8 @@ public class DataInitializer {
         Crew crew3 = createCrew(u8, "🚀 1인 앱 개발 완주기",
                 "30일 만에 사이드 프로젝트를 기획-개발-배포까지!",
                 CrewType.SQUAD, CrewStatus.COMPLETED, c3Start, c3End,
-                "30일 안에 앱 개발 완성 및 배포", 2, "development");
+                "30일 안에 앱 개발 완성 및 배포", 2, "development",
+                "https://picsum.photos/seed/crew_dev/800/450");
 
         // ── 크루 멤버 등록 ────────────────────────────────────────
         joinCrew(crew1, u1, MemberRole.LEADER, c1Start);
@@ -244,6 +247,128 @@ public class DataInitializer {
                 u4, g1u4, a1u4, a2u4,   // 한도윤: 후반 번아웃 → 재설계 → 미회복
                 u6, g2u6, a1u6,          // 정수아: 후반 급락 → 실패 패턴 경고 → 진행 중
                 c1Start, c2Start);
+
+        // ══════════════════════════════════════════════════════════
+        // 개인 목표 (크루 외) — 과거 완주 기록 + 진행 중, 인증 사진 포함
+        // ══════════════════════════════════════════════════════════
+
+        // 갓생레이서(u1): 과거 완주 — 21일 미라클모닝
+        Goal pg1 = createPersonalGoal(u1, "21일 미라클모닝 챌린지",
+                "매일 아침 6시 기상 + 스트레칭으로 아침형 인간 되기",
+                GoalType.TYPE_D, GoalStatus.COMPLETED, "습관",
+                LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 21));
+        Action pg1a1 = makeAction(u1, pg1, "아침 6시 기상 인증", "기상 직후 인증샷 찍기", ActionKind.EXECUTION, 1);
+        Action pg1a2 = makeAction(u1, pg1, "스트레칭 10분", "기상 후 스트레칭 10분", ActionKind.EXECUTION, 2);
+        applyCheckins(u1, pg1, new Action[]{pg1a1, pg1a2}, LocalDate.of(2026, 2, 1), skipDays(21, 6, 13),
+                new String[]{"오늘도 6시 기상 성공!", "상쾌한 아침이에요", "미라클모닝 완주 직전!"}, 21);
+
+        // 갓생레이서(u1): 진행 중 — 하루 물 2L
+        Goal pg2 = createPersonalGoal(u1, "30일 하루 물 2L 마시기",
+                "하루 2L 수분 섭취로 건강 챙기기",
+                GoalType.TYPE_A, GoalStatus.GOAL_ACTIVE, "건강",
+                LocalDate.of(2026, 4, 5), LocalDate.of(2026, 5, 5));
+        Action pg2a1 = makeAction(u1, pg2, "물 2L 마시기", "하루 2L 마시고 기록", ActionKind.MEASUREMENT, 1);
+        applyCheckins(u1, pg2, new Action[]{pg2a1}, LocalDate.of(2026, 4, 5), skipDays(15, 4, 9, 12),
+                new String[]{"2L 완료!", "물 마시기 습관화 중", "오늘도 채웠어요"}, 15);
+
+        // 번아웃피트인(u4): 과거 완주 — 14일 금연 도전
+        Goal pg3 = createPersonalGoal(u4, "14일 금연 도전",
+                "2주간 담배 없이 버티기",
+                GoalType.TYPE_D, GoalStatus.COMPLETED, "건강",
+                LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 14));
+        Action pg3a1 = makeAction(u4, pg3, "금연 인증", "하루 무흡연 인증", ActionKind.EXECUTION, 1);
+        Action pg3a2 = makeAction(u4, pg3, "산책 15분", "흡연 욕구 시 산책 15분", ActionKind.EXECUTION, 2);
+        applyCheckins(u4, pg3, new Action[]{pg3a1, pg3a2}, LocalDate.of(2026, 3, 1), skipDays(14, 5),
+                new String[]{"오늘도 금연 성공", "산책으로 버텼어요", "2주 완주!"}, 14);
+
+        // 토익만렙가즈아(u5): 과거 완주 — 한 달 독서 5권
+        Goal pg4 = createPersonalGoal(u5, "한 달 독서 5권 읽기",
+                "매일 30페이지씩 읽어 한 달에 5권 완독",
+                GoalType.TYPE_B, GoalStatus.COMPLETED, "공부",
+                LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 29));
+        Action pg4a1 = makeAction(u5, pg4, "책 30페이지 읽기", "매일 30페이지 독서", ActionKind.EXECUTION, 1);
+        applyCheckins(u5, pg4, new Action[]{pg4a1}, LocalDate.of(2026, 3, 10), ratePattern(20, 0.85),
+                new String[]{"30페이지 완독", "오늘 한 챕터 끝!", "독서 습관 자리잡는 중"}, 20);
+
+        // ══════════════════════════════════════════════════════════
+        // 갓생레이서(u1): 코스 재설계 내역 (데모용 — 높은 완주율 유지 위한 최적화)
+        // ══════════════════════════════════════════════════════════
+        AIIntervention godlifeIntervention = aiInterventionRepository.save(AIIntervention.builder()
+                .user(u1)
+                .interventionType(InterventionType.RACE_COURSE_REDESIGN)
+                .triggerReason("초반 5일 운동 강도 대비 회복 신호 감지. 지속 가능성 최적화 제안.")
+                .analysisContent("갓생레이서님은 완주율이 높지만 운동 30분이 일부 날 부담으로 작용했어요. " +
+                        "운동 시간을 20분으로 조정하고 식단 기록을 간소화해 페이스를 더 안정적으로 유지하도록 권고합니다.")
+                .recommendationsCount(1)
+                .userResponse("ACCEPTED")
+                .wasSuccessful(true)
+                .build());
+
+        aiRecommendationRepository.save(AIRecommendation.builder()
+                .intervention(godlifeIntervention)
+                .user(u1)
+                .recommendedTitle("매일 운동 20분 (강도 최적화)")
+                .recommendedDescription("운동 30분 → 20분으로 조정. 짧고 굵게 매일 유지해 완주율을 더 끌어올려요.")
+                .recommendedRecurrenceRule("DAILY")
+                .aiReasoning("높은 완주율 유지를 위해 부담 구간을 줄이는 미세 조정.")
+                .expectedSuccessRate(BigDecimal.valueOf(95.0))
+                .status("ACCEPTED")
+                .originalGoalId(g1u1.getId())
+                .originalActionId(a1u1.getId())
+                .build());
+
+        aiDesignHistoryRepository.save(AIDesignHistory.builder()
+                .user(u1).goal(g1u1).version(1).designType("INITIAL")
+                .designReason("매일 운동 30분 + 식단 기록 루틴 최초 설계")
+                .completionRateAtTime(0).wasEffective(true).effectivenessRate(95)
+                .aiOutput(Map.of("actions", "[매일 운동 30분, 식단 기록하기]"))
+                .build());
+
+        aiDesignHistoryRepository.save(AIDesignHistory.builder()
+                .user(u1).goal(g1u1).version(2).designType("REDESIGN")
+                .designReason("완주율은 높으나 운동 30분 부담 신호 → 20분으로 강도 최적화.")
+                .failureSummary("5·9일차 운동을 미루는 경미한 패턴 감지.")
+                .completionRateAtTime(95).wasEffective(true).effectivenessRate(97)
+                .aiOutput(Map.of("actions", "[매일 운동 20분, 식단 기록 간소화]"))
+                .build());
+
+        // ══════════════════════════════════════════════════════════
+        // 추가 크루 (둘러보기/추천 + 크루 활동 미리보기용)
+        // ══════════════════════════════════════════════════════════
+        LocalDate may20 = LocalDate.of(2026, 5, 20);
+        LocalDate jul15 = LocalDate.of(2026, 7, 15);
+        LocalDate jun01 = LocalDate.of(2026, 6, 1);
+        LocalDate aug01 = LocalDate.of(2026, 8, 1);
+
+        seedExtraCrew(u2, java.util.List.of(u3, u7), "🏃 새벽 러닝 크루",
+                "매일 아침 5km씩, 함께 달려요", CrewStatus.IN_PROGRESS, may20, jul15,
+                "주 5회 5km 러닝 완주", "러닝", "https://picsum.photos/seed/crew_running/800/450",
+                "매일 5km 러닝", "아침 5km 달리기", "기상 후 5km 러닝 인증", 16, 0.82);
+
+        seedExtraCrew(u5, java.util.List.of(u6), "✍️ 30일 글쓰기 챌린지",
+                "매일 한 편씩, 글쓰기 근육 키우기", CrewStatus.IN_PROGRESS, may20, jul15,
+                "30일 매일 블로그 1편 발행", "글쓰기", "https://picsum.photos/seed/crew_writing/800/450",
+                "블로그 글 1편 쓰기", "블로그 1편 작성", "주제 자유, 500자 이상", 18, 0.72);
+
+        seedExtraCrew(u7, java.util.List.of(u4, u1), "🧘 매일 명상 클럽",
+                "하루 10분 마음 챙김", CrewStatus.IN_PROGRESS, jun01, aug01,
+                "매일 명상 10분 습관화", "명상", "https://picsum.photos/seed/crew_meditation/800/450",
+                "명상 10분", "10분 명상하기", "조용한 곳에서 호흡 명상 10분", 12, 0.9);
+
+        seedExtraCrew(u8, java.util.List.of(u1, u2, u3), "💰 짠테크 가계부 크루",
+                "매일 가계부 쓰고 돈 모으기", CrewStatus.IN_PROGRESS, may20, jul15,
+                "매일 가계부 작성으로 한 달 30만원 절약", "재테크", "https://picsum.photos/seed/crew_money/800/450",
+                "가계부 작성", "오늘 지출 가계부 기록", "지출 항목·금액 모두 기록", 20, 0.85);
+
+        seedExtraCrew(u3, java.util.List.of(u5, u6), "📷 하루 한 컷",
+                "매일 사진 한 장으로 일상 기록", CrewStatus.RECRUITING, jun01, aug01,
+                "매일 사진 1장 업로드", "사진", "https://picsum.photos/seed/crew_photo/800/450",
+                null, null, null, 0, 0);
+
+        seedExtraCrew(u6, java.util.List.of(u8), "🎸 기타 마스터 30일",
+                "매일 20분, 한 곡 완주 도전", CrewStatus.RECRUITING, jun01, aug01,
+                "30일 매일 기타 20분 연습", "음악", "https://picsum.photos/seed/crew_guitar/800/450",
+                null, null, null, 0, 0);
 
         log.info("[DataInitializer] ===== 시드 데이터 생성 완료 =====");
     }
@@ -440,13 +565,14 @@ public class DataInitializer {
 
     // ── 사용자 생성 ───────────────────────────────────────────────
     private User createUser(String username, String nickname, String email,
-                            String phone, int vehicleLevel, String vehicleName) {
+                            String phone, int vehicleLevel, String vehicleName, String profileImageUrl) {
         User user = userRepository.save(User.builder()
                 .username(username)
                 .passwordHash(passwordEncoder.encode(DEFAULT_PASSWORD))
                 .email(email)
                 .role("ROLE_USER")
                 .nickname(nickname)
+                .profileImageUrl(profileImageUrl)
                 .vehicleLevel(vehicleLevel)
                 .vehicleName(vehicleName)
                 .energy(100)
@@ -480,12 +606,14 @@ public class DataInitializer {
     private Crew createCrew(User creator, String name, String description,
                             CrewType type, CrewStatus status,
                             LocalDate startDate, LocalDate endDate,
-                            String crewGoal, int memberCount, String trackTheme) {
+                            String crewGoal, int memberCount, String trackTheme,
+                            String coverImageUrl) {
         return crewRepository.save(Crew.builder()
                 .creator(creator)
                 .crewType(type)
                 .name(name)
                 .description(description)
+                .coverImageUrl(coverImageUrl)
                 .trackTheme(trackTheme)
                 .isPublic(true)
                 .maxMembers(10)
@@ -499,6 +627,25 @@ public class DataInitializer {
                 .status(status)
                 .crewGoal(crewGoal)
                 .build());
+    }
+
+    // ── 추가 크루 + 활동(체크인) 일괄 생성 ─────────────────────────
+    private void seedExtraCrew(User leader, java.util.List<User> members, String name, String desc,
+                               CrewStatus status, LocalDate start, LocalDate end, String crewGoal,
+                               String theme, String cover, String goalTitle, String actionTitle,
+                               String actionDesc, int days, double rate) {
+        Crew crew = createCrew(leader, name, desc, CrewType.SQUAD, status, start, end,
+                crewGoal, members.size() + 1, theme, cover);
+        joinCrew(crew, leader, MemberRole.LEADER, start);
+        for (User m : members) joinCrew(crew, m, MemberRole.RACER, start);
+
+        if (days > 0) {
+            Goal g = createGoal(leader, crew, goalTitle, crewGoal,
+                    GoalType.TYPE_D, GoalStatus.GOAL_ACTIVE, start, end);
+            Action a = makeAction(leader, g, actionTitle, actionDesc, ActionKind.EXECUTION, 1);
+            applyCheckins(leader, g, new Action[]{a}, start, ratePattern(days, rate),
+                    new String[]{"오늘도 완료!", "꾸준히 가는 중", "좋은 페이스에요"}, days);
+        }
     }
 
     // ── 크루 멤버 등록 ─────────────────────────────────────────────
@@ -524,6 +671,7 @@ public class DataInitializer {
                 .goalType(goalType)
                 .title(title)
                 .description(description)
+                .category(categoryOf(crew))
                 .status(status)
                 .isAiGenerated(false)
                 .completionRate(BigDecimal.ZERO)
@@ -531,6 +679,27 @@ public class DataInitializer {
                 .outcomeProgressRate(BigDecimal.ZERO)
                 .startDate(startDate)
                 .targetDate(targetDate)
+                .build());
+    }
+
+    // ── 개인 목표 생성 (크루 없이, 카테고리 지정) ──────────────────
+    private Goal createPersonalGoal(User user, String title, String description,
+                                    GoalType goalType, GoalStatus status, String category,
+                                    LocalDate startDate, LocalDate targetDate) {
+        return goalRepository.save(Goal.builder()
+                .user(user)
+                .goalType(goalType)
+                .title(title)
+                .description(description)
+                .category(category)
+                .status(status)
+                .isAiGenerated(false)
+                .completionRate(BigDecimal.ZERO)
+                .actionCompletionRate(BigDecimal.ZERO)
+                .outcomeProgressRate(BigDecimal.ZERO)
+                .startDate(startDate)
+                .targetDate(targetDate)
+                .completedAt(status == GoalStatus.COMPLETED ? targetDate.atTime(20, 0) : null)
                 .build());
     }
 
@@ -586,12 +755,16 @@ public class DataInitializer {
                         .build());
 
                 if (done) {
+                    String proof = (action == actions[0] && day % 2 == 0)
+                            ? "https://picsum.photos/seed/proof_" + goal.getId() + "_" + day + "/600/600"
+                            : null;
                     checkInRepository.save(CheckIn.builder()
                             .task(task)
                             .action(action)
                             .user(user)
                             .checkinDate(date)
                             .note(notes[day % notes.length])
+                            .proofImageUrl(proof)
                             .status(CheckInStatus.VERIFIED)
                             .isLate(false)
                             .distanceEarned(10L)
@@ -615,6 +788,18 @@ public class DataInitializer {
             goal.updateCompletionRate(rate);
             goalRepository.save(goal);
         }
+    }
+
+    // ── 헬퍼: 크루 트랙 테마 → 목표 카테고리(한국어) ───────────────
+    private String categoryOf(Crew crew) {
+        String t = crew != null ? crew.getTrackTheme() : null;
+        if (t == null) return "기타";
+        return switch (t) {
+            case "fitness" -> "운동";
+            case "study" -> "공부";
+            case "development" -> "개발";
+            default -> t;
+        };
     }
 
     // ── 헬퍼: 특정 날(1-based)을 미스로 만드는 패턴 ───────────────

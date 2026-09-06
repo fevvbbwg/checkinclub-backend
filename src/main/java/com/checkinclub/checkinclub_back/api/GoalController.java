@@ -4,6 +4,7 @@ package com.checkinclub.checkinclub_back.api;
 import com.checkinclub.checkinclub_back.domain.personal.aiDesign.dto.GoalAIHistoryResponse;
 import com.checkinclub.checkinclub_back.domain.personal.aiDesign.service.AIDesignHistoryService;
 import com.checkinclub.checkinclub_back.domain.personal.goal.dto.request.GoalCreateRequest;
+import com.checkinclub.checkinclub_back.domain.personal.goal.dto.request.GoalValidationRequest;
 import com.checkinclub.checkinclub_back.domain.personal.goal.dto.request.RetryGoalRequest;
 import com.checkinclub.checkinclub_back.domain.personal.goal.dto.response.*;
 import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalMedalService;
@@ -31,6 +32,21 @@ public class GoalController {
     private final GoalMedalService goalMedalService;
     private final AIDesignHistoryService aiDesignHistoryService;
     private final RaceResultService raceResultService;
+
+    // 0. 목표 검증/구체화 (POST /goals/validate)
+    @PostMapping("/validate")
+    public ResponseEntity<ApiResponse<GoalValidationResponse>> validateGoal(@RequestBody GoalValidationRequest request) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        GoalValidationResponse response = goalService.validateAndRefineGoal(userId, request);
+        return ResponseEntity.ok(ApiResponse.success(response, "목표를 SMART 5원칙으로 점검했어요."));
+    }
+
+    // 카테고리 목록 (GET /goals/categories)
+    @GetMapping("/categories")
+    public ResponseEntity<ApiResponse<List<String>>> getMyCategories() {
+        Long userId = SecurityUtil.getCurrentUserId();
+        return ResponseEntity.ok(ApiResponse.success(goalService.getMyCategories(userId), "내 목표 카테고리 목록입니다."));
+    }
 
     // 1. 목표 생성 (POST /goals)
     @PostMapping

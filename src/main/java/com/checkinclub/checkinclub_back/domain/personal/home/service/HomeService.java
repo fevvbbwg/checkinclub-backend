@@ -48,8 +48,9 @@ public class HomeService {
 
         List<Goal> activeGoals = goalRepository.findByUserIdAndStatus(userId, GoalStatus.GOAL_ACTIVE);
 
+        LocalDate todayKst = LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
         List<DailyCheckinTask> todayTasks = dailyCheckinTaskRepository
-                .findByUserIdAndTaskDateOrderByCreatedAtAsc(userId, LocalDate.now());
+                .findByUserIdAndTaskDateOrderByCreatedAtAsc(userId, todayKst);
 
         List<TodayTaskDto> todayTaskDtos = todayTasks.stream()
                 .map(TodayTaskDto::from)

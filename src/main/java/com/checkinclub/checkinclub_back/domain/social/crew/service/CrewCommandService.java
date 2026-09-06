@@ -111,6 +111,14 @@ public class CrewCommandService {
 
         CrewInvite invite = createInviteEntity(crew, creator, 7);
 
+        notificationCommandService.notify(
+                creator,
+                com.checkinclub.checkinclub_back.domain.personal.notification.enums.NotificationType.CREW_CREATED,
+                "새 크루 생성",
+                "'" + crew.getName() + "' 크루를 만들었어요!",
+                "/crew/DetailCrewScreen?id=" + crew.getId()
+        );
+
         return CrewCreateResponse.builder()
                 .crewId(crew.getId())
                 .name(crew.getName())
