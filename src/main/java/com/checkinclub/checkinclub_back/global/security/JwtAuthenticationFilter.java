@@ -13,27 +13,28 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
-/**
- * JWT 인증을 처리하는 필터입니다.
- * 모든 요청에서 Header의 Authorization 필드를 확인하여 유효한 토큰일 경우 인증 정보를 설정합니다.
- */
 @Slf4j
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
 
+    // 🚀 /api/admin/ 경로 및 인증 제외 경로는 JWT 검증 필터를 거치지 않음
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) throws ServletException {
+        String path = request.getRequestURI();
+        return path.startsWith("/api/admin/") ||
+                path.startsWith("/swagger-ui/") ||
+                path.startsWith("/v3/api-docs");
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
 
-        // 1. Request Header에서 JWT 토큰을 추출합니다.
         String token = resolveToken(request);
 
-        // 2. validateToken으로 토큰 유효성을 검사합니다.
-        // 임시 문자열(temp-token-for-testing)은 여기서 false가 반환되므로 인증이 되지 않습니다.
         if (token != null && jwtTokenProvider.validateToken(token)) {
-            // 토큰이 유효하면 인증 객체를 생성하여 SecurityContext에 저장합니다.
             Authentication authentication = jwtTokenProvider.getAuthentication(token);
             SecurityContextHolder.getContext().setAuthentication(authentication);
             log.debug("인증 성공: {}, URI: {}", authentication.getName(), request.getRequestURI());
@@ -41,13 +42,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             log.debug("유효한 JWT 토큰이 없습니다. URI: {}", request.getRequestURI());
         }
 
-        // 3. 다음 필터로 요청을 전달합니다.
         filterChain.doFilter(request, response);
     }
 
-    /**
-     * Request Header에서 토큰 정보를 꺼내오기 위한 메소드입니다.
-     */
     private String resolveToken(HttpServletRequest request) {
         String bearerToken = request.getHeader("Authorization");
         if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
