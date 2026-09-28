@@ -84,3 +84,8 @@ logging:
 file:
   upload-dir: D:/checkinclub_back/uploads/
   access-url-prefix: /uploads/
+admin:
+  bootstrap:
+    username: ${ADMIN_BOOTSTRAP_USERNAME:admin}
+    password: ${ADMIN_BOOTSTRAP_PASSWORD:}
+    email: ${ADMIN_BOOTSTRAP_EMAIL:admin@checkinclub.local}

@@ -19,12 +19,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
 
-    // 🚀 /api/admin/ 경로 및 인증 제외 경로는 JWT 검증 필터를 거치지 않음
+    // Swagger 경로만 JWT 검증에서 제외합니다.
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) throws ServletException {
         String path = request.getRequestURI();
-        return path.startsWith("/api/admin/") ||
-                path.startsWith("/swagger-ui/") ||
+        return path.startsWith("/swagger-ui/") ||
                 path.startsWith("/v3/api-docs");
     }
 
