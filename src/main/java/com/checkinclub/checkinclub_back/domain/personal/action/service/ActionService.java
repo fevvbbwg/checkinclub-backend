@@ -374,6 +374,8 @@ public class ActionService {
                 .title(action.getTitle())
                 .description(action.getDescription())
                 .verificationGuide(action.getVerificationGuide())
+                .kind(action.getKind() == null ? null : action.getKind().name())
+                .verificationMethod(action.getVerificationMethod())
                 .recurrenceRule(action.getRecurrenceRule())
                 .difficultyLevel(action.getDifficultyLevel())
                 .status(action.getStatus().name())

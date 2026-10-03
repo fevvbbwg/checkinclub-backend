@@ -13,10 +13,14 @@ import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.Logout
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.UserResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.service.UserService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
+import com.checkinclub.checkinclub_back.global.security.CustomUserDetails;
 import com.checkinclub.checkinclub_back.global.security.SecurityUtil;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -59,7 +63,14 @@ public class UserController {
     }
 
     @GetMapping("/{userId}/goals/history")
-    public ApiResponse<GoalHistoryResponse> getGoalHistory(@PathVariable Long userId) {
+    public ApiResponse<GoalHistoryResponse> getGoalHistory(
+            @PathVariable Long userId,
+            @AuthenticationPrincipal CustomUserDetails currentUser
+    ) {
+        boolean isAdmin = currentUser.getAuthorities().contains(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        if (!isAdmin && !currentUser.getUserId().equals(userId)) {
+            throw new AccessDeniedException("본인의 목표 이력만 조회할 수 있습니다.");
+        }
         GoalHistoryResponse response = goalMedalService.getGoalHistory(userId);
         return ApiResponse.success(response, "유저 레이스 이력을 조회했습니다.");
     }

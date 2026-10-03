@@ -36,6 +36,7 @@ import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,11 +70,13 @@ public class DataInitializer {
     private final AIDesignHistoryRepository aiDesignHistoryRepository;
     private final PasswordEncoder passwordEncoder;
 
-    private static final String DEFAULT_PASSWORD = "test1234!";
+    @Value("${local-seed.password}")
+    private String localSeedPassword;
 
     @PostConstruct
     @Transactional
     public void init() {
+        ensureLocalAdminAccount();
         if (userRepository.existsByUsername("godlife_racer")) {
             log.info("[DataInitializer] 시드 데이터가 이미 존재합니다. 건너뜁니다.");
             return;
@@ -564,13 +567,41 @@ public class DataInitializer {
     }
 
     // ── 사용자 생성 ───────────────────────────────────────────────
+    private void ensureLocalAdminAccount() {
+        String username = System.getenv().getOrDefault("ADMIN_USERNAME", "local_admin");
+        if (userRepository.findByUsername(username).isPresent()) {
+            return;
+        }
+
+        String password = System.getenv("ADMIN_PASSWORD");
+        boolean generatedPassword = password == null || password.isBlank();
+        if (generatedPassword) {
+            password = java.util.UUID.randomUUID().toString();
+        }
+
+        userRepository.save(User.builder()
+                .username(username)
+                .nickname("로컬 관리자")
+                .email("local_admin@checkinclub.local")
+                .passwordHash(passwordEncoder.encode(password))
+                .role("ROLE_ADMIN")
+                .status("ACTIVE")
+                .build());
+
+        if (generatedPassword) {
+            log.warn("로컬 관리자 계정 생성 완료 - 아이디: {}, 임시 비밀번호: {} (로컬 개발 전용)", username, password);
+        } else {
+            log.info("환경변수로 로컬 관리자 계정을 생성했습니다: {}", username);
+        }
+    }
     private User createUser(String username, String nickname, String email,
                             String phone, int vehicleLevel, String vehicleName, String profileImageUrl) {
         User user = userRepository.save(User.builder()
                 .username(username)
-                .passwordHash(passwordEncoder.encode(DEFAULT_PASSWORD))
+                .passwordHash(passwordEncoder.encode(localSeedPassword))
                 .email(email)
                 .role("ROLE_USER")
+                .status("ACTIVE")
                 .nickname(nickname)
                 .profileImageUrl(profileImageUrl)
                 .vehicleLevel(vehicleLevel)

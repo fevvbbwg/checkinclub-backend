@@ -1,5 +1,7 @@
 package com.checkinclub.checkinclub_back.api;
 
+import com.checkinclub.checkinclub_back.domain.adminconsole.entity.AdminConsoleRecord;
+import com.checkinclub.checkinclub_back.domain.adminconsole.repository.AdminConsoleRecordRepository;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
 import com.checkinclub.checkinclub_back.dto.request.PasswordFindRequest;
@@ -11,9 +13,12 @@ import com.checkinclub.checkinclub_back.global.security.JwtTokenProvider;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder; // 추가된 임포트
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -28,26 +33,46 @@ public class AuthController {
     private final UserRepository userRepository;
     private final JwtTokenProvider jwtTokenProvider;
     private final PasswordEncoder passwordEncoder; // 1. 정석 검증을 위해 주입
+    private final AdminConsoleRecordRepository adminRecordRepository;
 
     @Operation(summary = "로그인 및 토큰 발급")
     @PostMapping("/login")
+    @Transactional
     public ResponseEntity<ApiResponse<?>> login(@RequestBody LoginRequest request) {
-        // 1. DB에서 사용자 조회 (username 기준)
-        User user = userRepository.findByUsername(request.getUsername())
-                .orElseThrow(() -> new RuntimeException("존재하지 않는 사용자입니다."));
-
-        // 2. [정석] PasswordEncoder를 사용하여 암호화된 비밀번호 검증
-        // .equals() 대신 matches()를 사용해야 실제 암호화 로직과 대조됩니다.
-        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
-            throw new RuntimeException("비밀번호가 일치하지 않습니다.");
+        if (request == null || request.getUsername() == null || request.getUsername().isBlank()
+                || request.getPassword() == null || request.getPassword().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "아이디와 비밀번호를 입력해주세요.");
         }
 
-        // 3. [핵심] 진짜 JWT 생성 (OAuth2SuccessHandler와 동일한 규격)
+        // 관리자 로그인은 자격 증명, 계정 상태, 관리자 역할을 서버에서 모두 확인합니다.
+        User user = userRepository.findByUsername(request.getUsername().trim())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호를 확인해주세요."));
+
+        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호를 확인해주세요.");
+        }
+        if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "비활성화된 계정은 로그인할 수 없습니다.");
+        }
+        if (!"ROLE_ADMIN".equals(user.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "관리자 권한이 있는 계정으로 로그인해 주세요.");
+        }
+
+        // 관리자 검증을 모두 통과한 경우에만 JWT를 발급합니다.
         String accessToken = jwtTokenProvider.createToken(
                 user.getUsername(),
                 user.getId(),
                 user.getRole()
         );
+        if ("ROLE_ADMIN".equals(user.getRole())) {
+            AdminConsoleRecord session = new AdminConsoleRecord();
+            session.setRecordType("ADMIN_SESSION");
+            session.setTitle("관리자 로그인");
+            session.setContent(user.getEmail());
+            session.setStatus("TOKEN_ISSUED");
+            session.setActorName(user.getUsername());
+            adminRecordRepository.save(session);
+        }
 
         Map<String, String> response = new HashMap<>();
         response.put("accessToken", accessToken);

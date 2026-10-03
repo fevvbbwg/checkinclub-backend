@@ -1,6 +1,8 @@
 package com.checkinclub.checkinclub_back.domain.personal.user.repository;
 
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -13,7 +15,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByNicknameAndPhone(String nickname, String phone);
     Optional<User> findByUsernameAndPhone(String username, String phone);
     boolean existsByUsername(String username);
+    boolean existsByEmail(String email);
+    List<User> findAllByStatusAndPushTokenIsNotNull(String status);
 
     // AI 개입 대상 조회 쿼리
     List<User> findByConsecutiveFailuresGreaterThanEqual(int failures);
+
+    // 🚀 관리자(Admin) 회원 검색 및 페이징 조회용 메서드 추가
+    Page<User> findByNicknameContainingOrEmailContaining(String nickname, String email, Pageable pageable);
 }

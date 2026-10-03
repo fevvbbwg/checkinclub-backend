@@ -16,6 +16,8 @@ public class ActionDetailResponse {
     private String title;
     private String description;
     private String verificationGuide;
+    private String kind;
+    private String verificationMethod;
     private String recurrenceRule;
     private Integer difficultyLevel;
     private String status;

@@ -14,6 +14,7 @@ public class AdminUserResponse {
     private String email;
     private String nickname;
     private String role;
+    private String status;
     private Integer exp;
     private Integer pt;
     private Integer vehicleLevel;
@@ -30,6 +31,7 @@ public class AdminUserResponse {
                 .email(user.getEmail() != null ? user.getEmail() : "")
                 .nickname(user.getNickname() != null ? user.getNickname() : "알수없음")
                 .role(user.getRole() != null ? user.getRole() : "ROLE_USER")
+                .status(user.getStatus() != null ? user.getStatus() : "ACTIVE")
                 .exp(user.getExp() != null ? user.getExp() : 0)
                 .pt(user.getPt() != null ? user.getPt() : 0)
                 .vehicleLevel(user.getVehicleLevel() != null ? user.getVehicleLevel() : 1)

@@ -1,5 +1,8 @@
 package com.checkinclub.checkinclub_back.domain.personal.checkin.service;
 
+import com.checkinclub.checkinclub_back.domain.exp.ExpGainResult;
+import com.checkinclub.checkinclub_back.domain.exp.ExpService;
+import com.checkinclub.checkinclub_back.domain.exp.ExpSource;
 import com.checkinclub.checkinclub_back.domain.personal.action.entity.Action;
 import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionKind;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.request.CheckInRequest;
@@ -25,11 +28,10 @@ import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
 import com.checkinclub.checkinclub_back.domain.social.crew.enums.CrewStatus;
 import com.checkinclub.checkinclub_back.domain.test.MinioService;
 import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
-import com.checkinclub.checkinclub_back.domain.exp.ExpService; // ★ 임포트 추가
-import com.checkinclub.checkinclub_back.domain.exp.ExpSource;   // ★ 임포트 추가
-import com.checkinclub.checkinclub_back.domain.exp.ExpGainResult; // ★ 임포트 추가
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,7 +61,7 @@ public class CheckInService {
     private final MinioService minioService;
     private final CrewMemberRepository crewMemberRepository;
     private final NotificationCommandService notificationCommandService;
-    private final ExpService expService; // ★ 팀장님 명세서 연동을 위한 의존성 주입
+    private final ExpService expService;
 
     public CheckInResponse doCheckIn(Long taskId, Long userId, CheckInRequest request, MultipartFile image) {
         DailyCheckinTask task = dailyCheckinTaskService.getTask(taskId);
@@ -114,7 +116,7 @@ public class CheckInService {
         // 기존 기본 스탯 보상 처리
         rewardUser(user);
 
-        // ★ 팀장님 명세서 연동: 일일 체크인 성공 시 10 EXP 지급 및 레벨업 시스템 가동 [cite: 25, 27, 127, 130]
+        // 일일 체크인 성공 시 10 EXP 지급 및 레벨업 시스템 가동
         ExpGainResult expResult = expService.gainExp(user, 10, ExpSource.DAILY_CHECK_IN);
 
         notifyCrewMembers(user, action.getGoal().getWorkspace());
@@ -327,5 +329,25 @@ public class CheckInService {
                     return response;
                 })
                 .toList();
+    }
+
+    // --- 관리자(Admin) 전용 서비스 메서드 ---
+
+    @Transactional(readOnly = true)
+    public Page<CheckInFeedResponse> getAdminCheckInList(String filter, Pageable pageable) {
+        Page<CheckIn> checkIns;
+        if (filter == null || filter.isBlank() || filter.equalsIgnoreCase("ALL")) {
+            checkIns = checkInRepository.findAll(pageable);
+        } else {
+            ActionKind kind = ActionKind.valueOf(filter.toUpperCase());
+            checkIns = checkInRepository.findByAction_Kind(kind, pageable);
+        }
+        return checkIns.map(CheckInFeedResponse::from);
+    }
+
+    public void deleteCheckInByAdmin(Long checkInId) {
+        CheckIn checkIn = checkInRepository.findById(checkInId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "존재하지 않는 체크인입니다."));
+        checkInRepository.delete(checkIn);
     }
 }

@@ -7,7 +7,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.lang.management.ManagementFactory;
+import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 
 @RestController
 @RequestMapping("/api/admin/system")
@@ -15,19 +18,35 @@ public class AdminSystemController {
 
     @GetMapping("/status")
     public ResponseEntity<ApiResponse<AdminSystemStatusResponse>> getSystemStatus() {
-        AdminSystemStatusResponse response = AdminSystemStatusResponse.builder()
-                .cpuUsage(8.5)
-                .memoryUsage(42.3)
-                .uptime("14일 8시간 22분")
-                .tasks(List.of(
-                        AdminSystemStatusResponse.TaskStatus.builder().name("오늘 할 일 배정").status("NORMAL").lastRun("00:00").build(),
-                        AdminSystemStatusResponse.TaskStatus.builder().name("미완료 실패 처리").status("NORMAL").lastRun("01:00").build(),
-                        AdminSystemStatusResponse.TaskStatus.builder().name("AI 도움 준비").status("NORMAL").lastRun("06:00").build(),
-                        AdminSystemStatusResponse.TaskStatus.builder().name("최종 결과 계산").status("NORMAL").lastRun("23:59").build(),
-                        AdminSystemStatusResponse.TaskStatus.builder().name("푸시 알림 발송").status("NORMAL").lastRun("수시").build()
-                ))
-                .build();
+        var os = ManagementFactory.getOperatingSystemMXBean();
+        double cpuUsage = os instanceof com.sun.management.OperatingSystemMXBean extended
+                ? roundPercent(extended.getCpuLoad() * 100)
+                : 0;
+        Runtime runtime = Runtime.getRuntime();
+        double memoryUsage = runtime.maxMemory() > 0
+                ? roundPercent((double) (runtime.totalMemory() - runtime.freeMemory()) / runtime.maxMemory() * 100)
+                : 0;
+        String uptime = formatUptime(ManagementFactory.getRuntimeMXBean().getUptime());
 
-        return ResponseEntity.ok(ApiResponse.success(response, "시스템 및 스케줄러 상태 조회 성공"));
+        AdminSystemStatusResponse response = AdminSystemStatusResponse.builder()
+                .cpuUsage(cpuUsage)
+                .memoryUsage(memoryUsage)
+                .uptime(uptime)
+                .tasks(List.of())
+                .build();
+        return ResponseEntity.ok(ApiResponse.success(response, "시스템 상태 조회 성공"));
+    }
+
+    private static double roundPercent(double value) {
+        if (!Double.isFinite(value) || value < 0) return 0;
+        return Math.round(value * 10.0) / 10.0;
+    }
+
+    private static String formatUptime(long uptimeMillis) {
+        Duration duration = Duration.ofMillis(uptimeMillis);
+        long days = duration.toDays();
+        long hours = duration.toHoursPart();
+        long minutes = duration.toMinutesPart();
+        return String.format(Locale.ROOT, "%d일 %d시간 %d분", days, hours, minutes);
     }
 }

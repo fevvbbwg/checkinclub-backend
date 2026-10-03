@@ -16,6 +16,7 @@ public class AdminAiStatusResponse {
     private double ollamaSuccessRate;// Ollama 성공률 (ex: 98.2)
     private int avgResponseTimeMs;  // 평균 응답 시간 (ex: 320ms)
     private List<ModelUsage> modelUsages; // 모델별 사용량
+    private boolean telemetryAvailable; // 모델 호출 telemetry 수집 여부
 
     @Getter
     @Builder
