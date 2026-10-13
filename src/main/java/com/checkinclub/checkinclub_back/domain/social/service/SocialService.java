@@ -57,7 +57,7 @@ public class SocialService {
     // [피드 API] 1. 크루 피드 목록 조회
     @Transactional(readOnly = true)
     public Page<FeedResponse> getCrewFeeds(Long crewId, Pageable pageable) {
-        return feedRepo.findAll(pageable).map(f -> new FeedResponse(
+        return feedRepo.findByCrewId(crewId, pageable).map(f -> new FeedResponse(
                 f.getId(),
                 f.getFeedType().name(),
                 f.getUser() != null ? f.getUser().getNickname() : "알 수 없음",

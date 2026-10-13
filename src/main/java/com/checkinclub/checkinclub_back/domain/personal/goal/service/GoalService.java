@@ -350,6 +350,13 @@ public class GoalService {
                 .collect(Collectors.toList());
     }
 
+    public List<GoalResponse> getArchivedGoals(Long userId) {
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        return goalRepository.findArchivedByUserId(userId, today).stream()
+                .map(this::toGoalResponse)
+                .collect(Collectors.toList());
+    }
+
     public Goal findById(Long goalId) {
         return goalRepository.findById(goalId)
                 .orElseThrow(() -> new RuntimeException("목표를 찾을 수 없어요"));

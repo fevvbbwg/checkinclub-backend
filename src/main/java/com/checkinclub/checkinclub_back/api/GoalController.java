@@ -87,6 +87,15 @@ public class GoalController {
         );
     }
 
+    // 지난 레이스 (GET /goals/archived)
+    @GetMapping("/archived")
+    public ResponseEntity<ApiResponse<List<GoalResponse>>> getArchivedGoals() {
+        Long userId = SecurityUtil.getCurrentUserId();
+        return ResponseEntity.ok(
+                ApiResponse.success(goalService.getArchivedGoals(userId), "지난 레이스 목록입니다.")
+        );
+    }
+
     @GetMapping("/crew/{crewId}/me")
     public ResponseEntity<ApiResponse<GoalResponse>> getMyGoalInCrew(
             @PathVariable Long crewId

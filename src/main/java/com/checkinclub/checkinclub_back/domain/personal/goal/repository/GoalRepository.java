@@ -29,6 +29,18 @@ public interface GoalRepository  extends JpaRepository<Goal, Long> {
     @Query("SELECT DISTINCT g.category FROM Goal g WHERE g.user.id = :userId AND g.category IS NOT NULL AND g.category <> '' ORDER BY g.category")
     List<String> findDistinctCategoriesByUserId(@Param("userId") Long userId);
 
+    // 지난 레이스: 완료됐거나 기한이 지난 목표 (삭제 제외)
+    @Query("""
+            SELECT g
+            FROM Goal g
+            WHERE g.user.id = :userId
+              AND g.status <> com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus.DELETED
+              AND (g.status = com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus.COMPLETED
+                   OR (g.targetDate IS NOT NULL AND g.targetDate < :today))
+            ORDER BY g.targetDate DESC
+            """)
+    List<Goal> findArchivedByUserId(@Param("userId") Long userId, @Param("today") java.time.LocalDate today);
+
     @Query("SELECT g FROM Goal g WHERE g.user.id = :userId AND g.workspace.id = :workspaceId AND g.status != 'DELETED'")
     java.util.Optional<Goal> findByUserIdAndWorkspaceId(@Param("userId") Long userId, @Param("workspaceId") Long workspaceId);
 
