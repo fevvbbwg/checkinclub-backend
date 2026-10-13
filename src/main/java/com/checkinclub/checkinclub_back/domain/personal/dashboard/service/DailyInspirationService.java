@@ -4,7 +4,7 @@ import com.checkinclub.checkinclub_back.domain.personal.dashboard.dto.DailyInspi
 import com.checkinclub.checkinclub_back.domain.personal.dashboard.entity.DailyInspiration;
 import com.checkinclub.checkinclub_back.domain.personal.dashboard.repository.DailyInspirationRepository;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
-import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
+import com.checkinclub.checkinclub_back.infra.ai.service.AiService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +24,7 @@ import java.util.Optional;
 public class DailyInspirationService {
 
     private final DailyInspirationRepository inspirationRepository;
-    private final OllamaAIService ollamaAIService;
+    private final AiService aiService;
     private final WebClient webClient = WebClient.create();
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -62,8 +62,8 @@ public class DailyInspirationService {
         }
 
         int streak = user.getCurrentStreak() != null ? user.getCurrentStreak() : 0;
-        String aiAdvice = ollamaAIService.generateDailyInspirationAdvice(
-                quote, author, user.getNickname(), streak, weekSuccessRate
+        String aiAdvice = aiService.callAi(
+                buildAdvicePrompt(quote, author, user.getNickname(), streak, weekSuccessRate)
         );
 
         DailyInspiration newInspiration = DailyInspiration.builder()
@@ -95,5 +95,21 @@ public class DailyInspirationService {
                 .author(ins.getAuthor())
                 .aiAdvice(ins.getAiAdvice())
                 .build();
+    }
+
+    private String buildAdvicePrompt(String quote, String author, String nickname, int streak, int successRate) {
+        return String.format("""
+                당신은 'CheckInClub'의 열정적인 레이싱 감독관입니다.
+                **반드시 모든 응답을 한국어로만 작성하세요. 영어를 절대 사용하지 마세요.**
+
+                [오늘의 명언]: "%s" (%s)
+                [레이서 정보]: 닉네임 %s, 스트릭 %d일, 주간 달성률 %d%%
+
+                요구사항:
+                1. 명언의 의미를 레이서의 현재 상황과 연결하여 한국어로 격려하세요.
+                2. "풀악셀", "체커기", "피트인" 같은 레이싱 용어를 섞어 아주 열정적인 톤으로 말하세요.
+                3. 친근한 한국어 구어체(~해요, ~보세요)를 사용하고 이모지를 3개 이상 넣어주세요.
+                4. **명언이 영어라도 설명과 격려 멘트는 무조건 100%% 한국어로만 응답하세요.**
+                """, quote, author, nickname, streak, successRate);
     }
 }

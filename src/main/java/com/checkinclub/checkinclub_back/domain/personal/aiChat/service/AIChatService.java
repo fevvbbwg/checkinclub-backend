@@ -12,7 +12,7 @@ import com.checkinclub.checkinclub_back.domain.personal.dashboard.dto.PatternDto
 import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
-import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
+import com.checkinclub.checkinclub_back.infra.ai.service.AiService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -31,7 +31,7 @@ public class AIChatService {
     private final AIChatMessageRepository messageRepository;
     private final AIChatContextService contextService;
     private final AIChatPromptService promptService;
-    private final OllamaAIService ollamaAIService;
+    private final AiService aiService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Transactional
@@ -112,7 +112,7 @@ public class AIChatService {
                 user, message, pattern, goals, recentMessages
         );
 
-        String aiRaw = ollamaAIService.callAi(prompt);
+        String aiRaw = aiService.callAi(prompt);
 
         String aiText = aiRaw;
         List<String> quickReplies = new ArrayList<>();
