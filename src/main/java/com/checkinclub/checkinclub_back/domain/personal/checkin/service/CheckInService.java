@@ -8,6 +8,9 @@ import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.Che
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckIn;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckInReaction;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.DailyCheckinTask;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.enums.CheckInDifficulty;
+import com.checkinclub.checkinclub_back.global.exception.BusinessException;
+import com.checkinclub.checkinclub_back.global.exception.ErrorCode;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.enums.CheckInStatus;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.CheckInCommentRepository;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.CheckInReactionRepository;
@@ -265,6 +268,15 @@ public class CheckInService {
             log.warn("AI 피드백 생성 실패: {}", e.getMessage());
             return "오늘도 완주! 계속 달려봐요";
         }
+    }
+
+    public void rateDifficulty(Long checkInId, Long userId, CheckInDifficulty difficulty) {
+        CheckIn checkIn = checkInRepository.findById(checkInId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.CHECKIN_NOT_FOUND));
+        if (!checkIn.getUser().getId().equals(userId)) {
+            throw new BusinessException(ErrorCode.PERMISSION_DENIED);
+        }
+        checkIn.setDifficulty(difficulty);
     }
 
     @Transactional(readOnly = true)

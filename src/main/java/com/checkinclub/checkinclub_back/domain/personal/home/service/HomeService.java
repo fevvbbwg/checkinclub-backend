@@ -72,6 +72,7 @@ public class HomeService {
                 .vehicleLevel(user.getVehicleLevel())
                 .totalDistance(user.getTotalDistance())
                 .currentStreak(user.getCurrentStreak())
+                .longestStreak(user.getLongestStreak())
                 .energy(user.getEnergy())
                 .activeGoals(goalResponses)
                 .todayTasks(todayTaskDtos)

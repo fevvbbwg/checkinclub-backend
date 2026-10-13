@@ -1,6 +1,7 @@
 package com.checkinclub.checkinclub_back.domain.personal.checkin.entity;
 
 import com.checkinclub.checkinclub_back.domain.personal.action.entity.Action;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.enums.CheckInDifficulty;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.enums.CheckInStatus;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.global.common.BaseEntity;
@@ -68,4 +69,9 @@ public class CheckIn extends BaseEntity {
     @Column(name = "distance_earned")
     @Builder.Default
     private Long distanceEarned = 10L;
+
+    // 체크인 직후 사용자가 응답한 체감 난이도 (응답 안 하면 null)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "difficulty", length = 20)
+    private CheckInDifficulty difficulty;
 }

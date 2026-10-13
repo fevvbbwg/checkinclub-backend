@@ -1,6 +1,7 @@
 package com.checkinclub.checkinclub_back.api;
 
 
+import com.checkinclub.checkinclub_back.domain.personal.activityLog.service.ActivityLogService;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.DailyCheckinTaskResponse;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.DailyCheckinTaskRepository;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.service.DailyCheckinTaskService;
@@ -25,11 +26,13 @@ public class HomeController {
 
     private final HomeService homeService;
     private final DailyCheckinTaskService dailyCheckinTaskService;
+    private final ActivityLogService activityLogService;
 
 
     @GetMapping
     public ResponseEntity<ApiResponse<HomeResponse>> getDashboard() {
         Long userId = SecurityUtil.getCurrentUserId();
+        activityLogService.logDailyAppOpen(userId);
         dailyCheckinTaskService.createTodayTasksForUser(userId);
         List<DailyCheckinTaskResponse> todayTasks = dailyCheckinTaskService.getTodayTasks(userId);
         HomeResponse response = homeService.getDashboard(userId);

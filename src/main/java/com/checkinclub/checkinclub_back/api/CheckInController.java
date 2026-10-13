@@ -2,6 +2,7 @@ package com.checkinclub.checkinclub_back.api;
 
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.request.CheckInRequest;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.request.CommentRequest;
+import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.request.DifficultyRequest;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.request.ReactionRequest;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.CheckInCommentResponse;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.CheckInFeedResponse;
@@ -95,6 +96,17 @@ public class CheckInController {
         Long userId = SecurityUtil.getCurrentUserId();
         List<CheckInFeedResponse> response = checkInService.getCrewFeed(crewId, userId);
         return ResponseEntity.ok(ApiResponse.success(response, "크루 체크인 피드 조회 성공"));
+    }
+
+    @Operation(summary = "체크인 체감 난이도 응답", description = "체크인 직후 TOO_HARD / JUST_RIGHT / TOO_EASY 중 하나를 기록합니다. 다시 보내면 덮어씁니다.")
+    @PatchMapping("/{checkInId}/difficulty")
+    public ResponseEntity<ApiResponse<Void>> rateDifficulty(
+            @PathVariable Long checkInId,
+            @RequestBody @Valid DifficultyRequest request
+    ) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        checkInService.rateDifficulty(checkInId, userId, request.getDifficulty());
+        return ResponseEntity.ok(ApiResponse.success(null, "난이도를 기록했습니다."));
     }
 
     @PostMapping("/{checkInId}/reactions")
