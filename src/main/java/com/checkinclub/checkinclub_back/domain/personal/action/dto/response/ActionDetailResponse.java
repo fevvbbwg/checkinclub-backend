@@ -30,5 +30,6 @@ public class ActionDetailResponse {
     private BigDecimal completionRate;
     private LocalDateTime nextCheckinDue;
     private Boolean isDoneToday;
+    private Long todayTaskId; // 오늘 체크인할 할 일 — 없으면 null (오늘 할 일이 없거나 이미 끝냄)
     private List<CheckInHistoryResponse> checkInHistory;
 }

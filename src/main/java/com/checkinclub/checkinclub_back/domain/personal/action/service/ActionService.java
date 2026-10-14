@@ -52,6 +52,7 @@ public class ActionService {
     private final ActionRepository actionRepository;
     private final GoalRepository goalRepository;
     private final CheckInRepository checkInRepository;
+    private final com.checkinclub.checkinclub_back.domain.personal.checkin.repository.DailyCheckinTaskRepository dailyCheckinTaskRepository;
     private final ObjectMapper objectMapper;
     private final OllamaAIService aiService;
     private final com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService notificationCommandService;
@@ -380,6 +381,15 @@ public class ActionService {
                 .findByActionIdAndUserIdAndCheckinDate(actionId, userId, LocalDate.now())
                 .isPresent();
 
+        // 체크인은 할 일(task) 단위다 — 오늘 이 액션에 남은 할 일을 찾아 앱이 그 ID 로 체크인하게 한다
+        Long todayTaskId = dailyCheckinTaskRepository
+                .findAllByActionIdAndUserIdAndTaskDate(actionId, userId, LocalDate.now())
+                .stream()
+                .filter(t -> !t.isCompleted())
+                .map(t -> t.getId())
+                .findFirst()
+                .orElse(null);
+
         List<CheckInHistoryResponse> history = checkInRepository
                 .findByActionIdOrderByCheckinDateDesc(actionId)
                 .stream()
@@ -404,6 +414,7 @@ public class ActionService {
                 .completionRate(action.getCompletionRate())
                 .nextCheckinDue(action.getNextCheckinDue())
                 .isDoneToday(isDoneToday)
+                .todayTaskId(todayTaskId)
                 .sequenceOrder(action.getSequenceOrder())
                 .milestoneName(action.getMilestoneName())
                 .rationale(action.getRationale())
