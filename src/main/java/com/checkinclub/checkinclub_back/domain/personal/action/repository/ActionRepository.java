@@ -19,6 +19,7 @@ public interface ActionRepository extends JpaRepository<Action, Long> {
 
 
     List<Action> findByGoalIdAndStatus(Long goalId , ActionStatus status);
+    List<Action> findByUserIdOrderByCreatedAtDesc(Long userId);
     List<Action> findByUserIdAndStatus(Long userId , ActionStatus status);
     List<Action> findByGoalId(Long goalId);
     List<Action> findByUserIdAndStatusAndConsecutiveFailuresGreaterThanEqual(

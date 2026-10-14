@@ -1,5 +1,10 @@
 package com.checkinclub.checkinclub_back.domain.social.crew.service;
 
+import com.checkinclub.checkinclub_back.domain.personal.activityLog.enums.ActivityType;
+import com.checkinclub.checkinclub_back.domain.personal.activityLog.service.ActivityLogService;
+import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalService;
+import com.checkinclub.checkinclub_back.domain.personal.notification.enums.NotificationType;
+import com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
 import com.checkinclub.checkinclub_back.domain.social.CrewMember.entity.CrewMember;
@@ -8,14 +13,12 @@ import com.checkinclub.checkinclub_back.domain.social.CrewMember.repository.Crew
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.request.CrewCreateRequest;
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.request.CrewInviteCreateRequest;
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.request.CrewJoinByInviteRequest;
+import com.checkinclub.checkinclub_back.domain.social.crew.dto.request.CrewJoinRequest;
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.response.CrewCreateResponse;
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.response.CrewInviteResponse;
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.response.CrewJoinResponse;
-import com.checkinclub.checkinclub_back.domain.social.crew.dto.response.CrewJoinResponse;
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.response.CrewLeaveResponse;
-import com.checkinclub.checkinclub_back.domain.social.crew.dto.request.CrewJoinRequest;
-import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalService;
-import com.checkinclub.checkinclub_back.domain.personal.goal.dto.response.GoalResponse;
+import com.checkinclub.checkinclub_back.domain.social.crew.dto.response.CrewSummaryResponse;
 import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
 import com.checkinclub.checkinclub_back.domain.social.crew.repository.CrewRepository;
 import com.checkinclub.checkinclub_back.domain.social.crewInvite.entity.CrewInvite;
@@ -24,18 +27,16 @@ import com.checkinclub.checkinclub_back.domain.social.crewInvite.repository.Crew
 import com.checkinclub.checkinclub_back.domain.social.crewNotice.repository.CrewNoticeRepository;
 import com.checkinclub.checkinclub_back.domain.social.feed.repository.FeedRepository;
 import com.checkinclub.checkinclub_back.domain.social.ranking.repository.RankingRepository;
+import com.checkinclub.checkinclub_back.infra.image.UnsplashImageService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.checkinclub.checkinclub_back.domain.personal.activityLog.service.ActivityLogService;
-import com.checkinclub.checkinclub_back.domain.personal.activityLog.enums.ActivityType;
-import com.checkinclub.checkinclub_back.infra.image.UnsplashImageService;
-import com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService;
-import com.checkinclub.checkinclub_back.domain.personal.notification.enums.NotificationType;
-import java.util.List;
-import java.util.Map;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -113,7 +114,7 @@ public class CrewCommandService {
 
         notificationCommandService.notify(
                 creator,
-                com.checkinclub.checkinclub_back.domain.personal.notification.enums.NotificationType.CREW_CREATED,
+                NotificationType.CREW_CREATED,
                 "새 크루 생성",
                 "'" + crew.getName() + "' 크루를 만들었어요!",
                 "/crew/DetailCrewScreen?id=" + crew.getId()
@@ -299,5 +300,22 @@ public class CrewCommandService {
     private Crew getCrew(Long crewId) {
         return crewRepository.findById(crewId)
                 .orElseThrow(() -> new RuntimeException("크루를 찾을 수 없습니다."));
+    }
+
+    // 🚀 --- 관리자(Admin) 전용 서비스 메서드 ---
+
+    @Transactional(readOnly = true)
+    public Page<CrewSummaryResponse> getAdminCrewList(String search, Pageable pageable) {
+        Page<Crew> crews;
+        if (search != null && !search.isBlank()) {
+            crews = crewRepository.findByNameContaining(search, pageable);
+        } else {
+            crews = crewRepository.findAll(pageable);
+        }
+        return crews.map(CrewSummaryResponse::from);
+    }
+
+    public void deleteCrewByAdmin(Long crewId) {
+        deleteCrew(crewId);
     }
 }

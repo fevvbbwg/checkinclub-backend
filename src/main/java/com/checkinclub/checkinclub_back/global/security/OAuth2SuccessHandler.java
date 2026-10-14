@@ -100,6 +100,7 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
                             .nickname(finalNickname)
                             .passwordHash("SOCIAL_LOGIN")
                             .role("ROLE_USER")
+                            .status("ACTIVE")
                             .build();
                     return userRepository.save(newUser);
                 });

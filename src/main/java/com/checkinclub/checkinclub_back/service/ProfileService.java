@@ -52,6 +52,7 @@ public class ProfileService {
 
         if (updateDto.getNickname() != null) user.setNickname(updateDto.getNickname());
         if (updateDto.getProfileImageUrl() != null) user.setProfileImageUrl(updateDto.getProfileImageUrl());
+        if (updateDto.getVehicleName() != null) user.setVehicleName(updateDto.getVehicleName());
 
         if (updateDto.getUserHandle() != null || updateDto.getVehicleName() != null) {
             profileRepository.findByMemberId(memberId).ifPresent(profile -> {

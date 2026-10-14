@@ -41,3 +41,6 @@ minio_data/
 uploads/
 graphify-out/
 .claude/
+
+# Local-only credentials; never commit
+application-local-secrets.yml

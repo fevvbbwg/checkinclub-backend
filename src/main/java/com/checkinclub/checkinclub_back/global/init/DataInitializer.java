@@ -36,6 +36,7 @@ import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,7 +70,8 @@ public class DataInitializer {
     private final AIDesignHistoryRepository aiDesignHistoryRepository;
     private final PasswordEncoder passwordEncoder;
 
-    private static final String DEFAULT_PASSWORD = "test1234!";
+    @Value("${local-seed.password}")
+    private String localSeedPassword;
 
     @PostConstruct
     @Transactional
@@ -568,9 +570,10 @@ public class DataInitializer {
                             String phone, int vehicleLevel, String vehicleName, String profileImageUrl) {
         User user = userRepository.save(User.builder()
                 .username(username)
-                .passwordHash(passwordEncoder.encode(DEFAULT_PASSWORD))
+                .passwordHash(passwordEncoder.encode(localSeedPassword))
                 .email(email)
                 .role("ROLE_USER")
+                .status("ACTIVE")
                 .nickname(nickname)
                 .profileImageUrl(profileImageUrl)
                 .vehicleLevel(vehicleLevel)

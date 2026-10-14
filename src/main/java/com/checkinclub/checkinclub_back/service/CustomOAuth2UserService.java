@@ -71,6 +71,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                             .nickname(name)
                             .passwordHash("OAUTH_USER")
                             .role("ROLE_USER")
+                            .status("ACTIVE")
                             .profileImageUrl(picture)
                             .build();
                     return userRepository.save(newUser);

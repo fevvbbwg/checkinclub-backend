@@ -3,6 +3,8 @@ package com.checkinclub.checkinclub_back.domain.personal.checkin.repository;
 import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionKind;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.CheckIn;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.enums.CheckInStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -38,9 +40,16 @@ public interface CheckInRepository extends JpaRepository<CheckIn, Long> {
     long countByUserIdAndStatus(Long userId, CheckInStatus status);
 
     long countByUserIdAndIsLate(Long userId, boolean isLate);
+
+    // 🚀 관리자 대시보드용: 특정 날짜의 총 체크인 수 카운트
+    long countByCheckinDate(LocalDate checkinDate);
+
     List<CheckIn> findByUserIdOrderByCreatedAtDesc(Long userId);
+
     List<CheckIn> findByUserIdAndAction_Goal_IdOrderByCreatedAtDesc(Long userId, Long goalId);
+
     List<CheckIn> findTop10ByUserIdAndAction_Goal_IdOrderByCreatedAtDesc(Long userId, Long goalId);
+
     List<CheckIn> findByUserIdAndAction_KindOrderByCreatedAtDesc(Long userId, ActionKind kind);
 
     List<CheckIn> findByUserIdAndAction_Goal_IdAndAction_KindOrderByCreatedAtDesc(
@@ -50,6 +59,9 @@ public interface CheckInRepository extends JpaRepository<CheckIn, Long> {
     );
 
     List<CheckIn> findByAction_Goal_Workspace_IdOrderByCreatedAtDesc(Long workspaceId);
+
+    // 🚀 관리자(Admin) 페이징 조회용 메서드 추가
+    Page<CheckIn> findByAction_Kind(ActionKind kind, Pageable pageable);
 
     @Query("""
             SELECT COUNT(DISTINCT c.checkinDate)

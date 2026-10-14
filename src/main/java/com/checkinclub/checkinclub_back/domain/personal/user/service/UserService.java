@@ -1,20 +1,27 @@
 package com.checkinclub.checkinclub_back.domain.personal.user.service;
 
+import com.checkinclub.checkinclub_back.domain.adminconsole.entity.AdminConsoleRecord;
+import com.checkinclub.checkinclub_back.domain.adminconsole.repository.AdminConsoleRecordRepository;
+import com.checkinclub.checkinclub_back.domain.personal.profile.entity.Profile;
+import com.checkinclub.checkinclub_back.domain.personal.profile.repository.ProfileRepository;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.FindIdRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.FindPasswordRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.LoginRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.SignupRequest;
+import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.AdminUserResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.FindIdResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.FindPasswordResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.UserResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
-import com.checkinclub.checkinclub_back.domain.personal.profile.entity.Profile;
-import com.checkinclub.checkinclub_back.domain.personal.profile.repository.ProfileRepository;
 import com.checkinclub.checkinclub_back.global.security.CustomUserDetails;
 import com.checkinclub.checkinclub_back.global.security.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -22,9 +29,11 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalTime;
+import java.util.List;
 
 @Slf4j
 @Service
@@ -36,6 +45,7 @@ public class UserService {
     private final JwtTokenProvider jwtTokenProvider;
     private final AuthenticationManager authenticationManager;
     private final ProfileRepository profileRepository; // ⭐ 프로필 자동 생성을 위해 추가
+    private final AdminConsoleRecordRepository adminRecordRepository;
 
     @Transactional
     public UserResponse createUser(SignupRequest signupRequest) {
@@ -52,6 +62,7 @@ public class UserService {
                     .passwordHash(passwordEncoder.encode(signupRequest.getPassword()))
                     .email(signupRequest.getEmail())
                     .role("ROLE_USER")
+                    .status("ACTIVE")
                     .vehicleLevel(1)
                     .nickname(signupRequest.getNickname())
                     .energy(100)
@@ -94,6 +105,7 @@ public class UserService {
     }
 
     // 🏆 [에러 해결 1] UserController에서 찾는 login 메서드
+    @Transactional
     public UserResponse login(LoginRequest loginRequest) {
         try {
             Authentication authentication = authenticationManager.authenticate(
@@ -107,11 +119,20 @@ public class UserService {
                     .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
 
             String token = jwtTokenProvider.createToken(user.getUsername(), user.getId(), user.getRole());
+            if ("ROLE_ADMIN".equals(user.getRole())) {
+                AdminConsoleRecord session = new AdminConsoleRecord();
+                session.setRecordType("ADMIN_SESSION");
+                session.setTitle("관리자 로그인");
+                session.setContent(user.getEmail());
+                session.setStatus("TOKEN_ISSUED");
+                session.setActorName(user.getUsername());
+                adminRecordRepository.save(session);
+            }
 
             return new UserResponse(token, "Bearer", user.getUsername(), user.getEmail());
 
         } catch (BadCredentialsException e) {
-            throw new RuntimeException("잘못된 사용자 이름 또는 비밀번호입니다.");
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다.", e);
         }
     }
 
@@ -142,6 +163,85 @@ public class UserService {
         user.updatePushToken(pushToken);
     }
 
+    // 🚀 --- 관리자(Admin) 전용 서비스 메서드 ---
+
+    @Transactional(readOnly = true)
+    public Page<AdminUserResponse> getAdminUserList(String search, Pageable pageable) {
+        Page<User> users;
+        if (search != null && !search.isBlank()) {
+            users = userRepository.findByUsernameContainingOrNicknameContainingOrEmailContaining(search, search, search, pageable);
+        } else {
+            users = userRepository.findAll(pageable);
+        }
+        return users.map(AdminUserResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public AdminUserResponse getAdminUserDetail(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "존재하지 않는 사용자입니다."));
+        return AdminUserResponse.from(user);
+    }
+
+    @Transactional
+    public void deleteUserByAdmin(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "존재하지 않는 사용자입니다."));
+        if ("ROLE_ADMIN".equals(user.getRole())) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "관리자 계정은 회원 삭제 화면에서 삭제할 수 없습니다.");
+        userRepository.delete(user);
+        try {
+            userRepository.flush();
+        } catch (DataIntegrityViolationException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이 회원의 데이터가 다른 기록에서 참조 중이라 삭제할 수 없습니다. 관련 기록을 먼저 확인하세요.");
+        }
+    }
+
+
+    @Transactional
+    public AdminUserResponse createAdminUser(String username, String email, String nickname, String password) {
+        if (username == null || username.isBlank() || email == null || email.isBlank() || nickname == null || nickname.isBlank() || password == null || password.length() < 10) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "아이디, 이메일, 이름과 10자 이상 비밀번호를 입력하세요.");
+        if (userRepository.existsByUsername(username.trim()) || userRepository.existsByEmail(email.trim())) throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 등록된 아이디 또는 이메일입니다.");
+        User saved = userRepository.save(User.builder().username(username.trim()).email(email.trim()).nickname(nickname.trim()).passwordHash(passwordEncoder.encode(password)).role("ROLE_ADMIN").status("ACTIVE").build());
+        AdminConsoleRecord audit = new AdminConsoleRecord(); audit.setRecordType("ADMIN_AUDIT"); audit.setTitle("관리자 계정 생성 · " + saved.getUsername()); audit.setContent(saved.getEmail()); audit.setStatus("RECORDED"); audit.setActorName(currentAdminName()); audit.setRelatedId(saved.getId()); adminRecordRepository.save(audit);
+        return AdminUserResponse.from(saved);
+    }
+
+    @Transactional
+    public AdminUserResponse adjustAdminUserRewards(Long userId, Integer expDelta, Integer ptDelta, String reason) {
+        User user = userRepository.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "존재하지 않는 사용자입니다."));
+        int nextExp = Math.addExact(user.getExp() == null ? 0 : user.getExp(), expDelta == null ? 0 : expDelta);
+        int nextPt = Math.addExact(user.getPt() == null ? 0 : user.getPt(), ptDelta == null ? 0 : ptDelta);
+        if (nextExp < 0 || nextPt < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "보정 후 잔액은 0보다 작을 수 없습니다.");
+        if (reason == null || reason.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "보정 사유를 입력하세요.");
+        user.setExp(nextExp); user.setPt(nextPt);
+        String actor = currentAdminName();
+        String detail = "EXP " + (expDelta == null ? 0 : expDelta) + ", PT " + (ptDelta == null ? 0 : ptDelta) + " · " + reason.trim();
+        AdminConsoleRecord adjustment = new AdminConsoleRecord(); adjustment.setRecordType("POINT_ADJUSTMENT"); adjustment.setTitle(user.getNickname() + " 보상 조정"); adjustment.setContent(detail); adjustment.setStatus("COMPLETED"); adjustment.setActorName(actor); adjustment.setRelatedId(userId); adminRecordRepository.save(adjustment);
+        AdminConsoleRecord audit = new AdminConsoleRecord(); audit.setRecordType("ADMIN_AUDIT"); audit.setTitle("보상 조정 · " + user.getUsername()); audit.setContent(detail); audit.setStatus("RECORDED"); audit.setActorName(actor); audit.setRelatedId(userId); adminRecordRepository.save(audit);
+        return AdminUserResponse.from(user);
+    }
+    @Transactional
+    public AdminUserResponse updateAdminUserStatus(Long userId, String status) {
+        User user = userRepository.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "존재하지 않는 사용자입니다."));
+        String normalized = status == null ? "" : status.trim().toUpperCase();
+        if (!List.of("ACTIVE", "SUSPENDED").contains(normalized)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "지원하지 않는 상태입니다.");
+        if ("ROLE_ADMIN".equals(user.getRole()) && "SUSPENDED".equals(normalized)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "관리자 계정은 이 화면에서 정지할 수 없습니다.");
+        user.setStatus(normalized);
+        AdminConsoleRecord audit = new AdminConsoleRecord();
+        audit.setRecordType("ADMIN_AUDIT");
+        audit.setTitle("회원 상태 변경 · " + user.getUsername());
+        audit.setContent("상태를 " + normalized + "(으)로 변경했습니다.");
+        audit.setStatus("RECORDED");
+        audit.setActorName(currentAdminName());
+        audit.setRelatedId(userId);
+        adminRecordRepository.save(audit);
+        return AdminUserResponse.from(user);
+    }
+
+    private String currentAdminName() {
+        var authentication = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        return authentication == null ? "unknown" : authentication.getName();
+    }
     private String normalizePhone(String phone) {
         return phone == null ? null : phone.replaceAll("[^0-9]", "");
     }

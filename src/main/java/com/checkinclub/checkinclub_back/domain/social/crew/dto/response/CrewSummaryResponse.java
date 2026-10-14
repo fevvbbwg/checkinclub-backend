@@ -2,6 +2,8 @@ package com.checkinclub.checkinclub_back.domain.social.crew.dto.response;
 
 import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
 import com.checkinclub.checkinclub_back.domain.social.crew.enums.CrewType;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -18,6 +20,9 @@ public class CrewSummaryResponse {
     private Integer maxMembers;
     private Integer currentMembersCount;
     private String coverImageUrl;
+    private String status;
+    private LocalDate endDate;
+    private LocalDateTime createdAt;
 
     public static CrewSummaryResponse from(Crew crew) {
         return CrewSummaryResponse.builder()
@@ -30,6 +35,9 @@ public class CrewSummaryResponse {
                 .maxMembers(crew.getMaxMembers())
                 .currentMembersCount(crew.getCurrentMembersCount())
                 .coverImageUrl(crew.getCoverImageUrl())
+                .status(crew.getStatus() != null ? crew.getStatus().name() : "RECRUITING")
+                .endDate(crew.getEndDate())
+                .createdAt(crew.getCreatedAt())
                 .build();
     }
 }

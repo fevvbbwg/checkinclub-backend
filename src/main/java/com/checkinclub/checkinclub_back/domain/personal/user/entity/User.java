@@ -38,6 +38,9 @@ public class User extends BaseEntity {
     private String role;
 
     @Column(nullable = false)
+    private String status;
+
+    @Column(nullable = false)
     private String nickname;
 
     @Column(name = "exp", nullable = false)
