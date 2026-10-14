@@ -123,7 +123,8 @@ public class CheckInService {
         ExpGainResult expResult = expService.gainExp(user, 10, ExpSource.DAILY_CHECK_IN);
 
         notifyCrewMembers(user, action.getGoal().getWorkspace());
-        notifyRemainingToday(user, task);
+        long remainingToday = countRemainingToday(user, task);
+        notifyRemainingToday(user, task, remainingToday);
 
         log.info("체크인 완료: {} -> {}일 연속, 현재 차량 레벨: {}", action.getTitle(), action.getCurrentStreak(), user.getVehicleLevel());
 
@@ -141,7 +142,15 @@ public class CheckInService {
                 .isVehicleUpgraded(expResult.isVehicleUpgraded())
                 .newVehicleLevel(expResult.getNewVehicleLevel())
                 .newVehicleName(expResult.getNewVehicleName())
+                .remainingTodayTasks((int) remainingToday)
                 .build();
+    }
+
+    // 오늘 남은 할 일 — 0 이면 앱이 '오늘 몫 완주' 축하를 크게 띄운다
+    private long countRemainingToday(User user, DailyCheckinTask justDone) {
+        return dailyCheckinTaskRepository
+                .findByUserIdAndTaskDateOrderByCreatedAtAsc(user.getId(), justDone.getTaskDate())
+                .stream().filter(t -> !t.isCompleted()).count();
     }
 
     private void validateCrewInProgress(DailyCheckinTask task) {
@@ -215,12 +224,8 @@ public class CheckInService {
         userRepository.save(user);
     }
 
-    private void notifyRemainingToday(User user, DailyCheckinTask justDone) {
+    private void notifyRemainingToday(User user, DailyCheckinTask justDone, long remaining) {
         try {
-            List<DailyCheckinTask> todays = dailyCheckinTaskRepository
-                    .findByUserIdAndTaskDateOrderByCreatedAtAsc(user.getId(), justDone.getTaskDate());
-            long remaining = todays.stream().filter(t -> !t.isCompleted()).count();
-
             String title;
             String body;
             if (remaining <= 0) {

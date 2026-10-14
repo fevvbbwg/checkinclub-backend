@@ -26,4 +26,5 @@ public class CheckInResponse {
     private boolean isVehicleUpgraded; // 차량 업그레이드 여부
     private Integer newVehicleLevel;   // 변경된 차량 레벨
     private String newVehicleName;     // 변경된 차량 이름
+    private Integer remainingTodayTasks; // 오늘 남은 할 일 수 (0 이면 오늘 몫 완주)
 }
