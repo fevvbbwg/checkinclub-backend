@@ -9,6 +9,7 @@ import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.Acti
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionDetailResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.service.ActionService;
+import com.checkinclub.checkinclub_back.domain.personal.calendar.service.CalendarScheduleService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
 import com.checkinclub.checkinclub_back.global.security.SecurityUtil;
 import lombok.RequiredArgsConstructor;
@@ -23,10 +24,12 @@ import java.util.List;
 public class ActionController {
 
     private final ActionService actionService;
+    private final CalendarScheduleService calendarScheduleService;
 
     @PostMapping("/{goalId}/actions/generate")
     public ResponseEntity<ApiResponse<List<ActionResponse>>> generateActions(
             @PathVariable Long goalId) {
+        calendarScheduleService.requireOwner(goalId, SecurityUtil.getCurrentUserId());
         List<ActionResponse> response = actionService.generateActions(goalId, false);
         return ResponseEntity.ok(
                 ApiResponse.raceSuccess(response, "AI 감독관이 레이스 코스를 설계했습니다!")
@@ -56,6 +59,7 @@ public class ActionController {
     public ResponseEntity<ApiResponse<List<ActionResponse>>> designCourse(
             @PathVariable Long goalId,
             @RequestBody CourseDesignRequest request) {
+        calendarScheduleService.requireOwner(goalId, SecurityUtil.getCurrentUserId());
         List<ActionResponse> response = actionService.designCourse(goalId, request);
         return ResponseEntity.ok(
                 ApiResponse.raceSuccess(response, "AI 감독관이 당신의 라이프스타일에 맞춘 레이스 코스를 설계했습니다!")
@@ -83,6 +87,7 @@ public class ActionController {
     public ResponseEntity<ApiResponse<List<ActionCandidateGroupResponse>>> generateCandidates(
             @PathVariable Long goalId,
             @RequestParam(required = false) String userContext) {
+        calendarScheduleService.requireOwner(goalId, SecurityUtil.getCurrentUserId());
         List<ActionCandidateGroupResponse> response = actionService.generateCandidates(goalId, userContext);
         return ResponseEntity.ok(
                 ApiResponse.raceSuccess(response, "AI 감독관이 3가지 레이스 코스 후보를 준비했습니다!")
@@ -101,6 +106,7 @@ public class ActionController {
     public ResponseEntity<ApiResponse<List<ActionResponse>>> selectCandidates(
             @PathVariable Long goalId,
             @PathVariable Long candidateGroupId) {
+        calendarScheduleService.requireOwner(goalId, SecurityUtil.getCurrentUserId());
         List<ActionResponse> response = actionService.selectCandidates(goalId, candidateGroupId);
         return ResponseEntity.ok(
                 ApiResponse.raceSuccess(response, "레이스 코스가 확정되었습니다! 출발 준비 완료!")

@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -41,6 +42,7 @@ public class SecurityConfig {
     private List<String> allowedOrigins;
 
     @Bean
+    @Order(2)
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 
         http
@@ -57,6 +59,9 @@ public class SecurityConfig {
                 )
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(errors -> errors.defaultAuthenticationEntryPointFor(
+                        new org.springframework.security.web.authentication.HttpStatusEntryPoint(org.springframework.http.HttpStatus.UNAUTHORIZED),
+                        new org.springframework.security.web.util.matcher.AntPathRequestMatcher("/calendar/**")))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/v3/api-docs",
@@ -68,6 +73,7 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers("/api/admin/**").hasAuthority("ROLE_ADMIN")
                         .requestMatchers("/api/auth/**", "/login/**", "/oauth2/**").permitAll()
+                        .requestMatchers("/calendar/oauth/callback").permitAll()
 
                         // 내 정보 조회 관련 (우선순위 높음)
                         .requestMatchers("/query/crews/created/me").authenticated()
@@ -78,7 +84,12 @@ public class SecurityConfig {
                         .requestMatchers("/crew/**", "/feeds/**", "/images/**", "/query/**").permitAll()
                         .requestMatchers("/users/signup", "/users/login", "/users/find-id", "/users/reset-password").permitAll()
                         .requestMatchers("/users", "/users/**").authenticated()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/actions/**").authenticated()
+                        .requestMatchers(org.springframework.http.HttpMethod.PATCH, "/actions/**").authenticated()
                         .requestMatchers("/actions", "/actions/**").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/goals", "/goals/**").authenticated()
+                        .requestMatchers(org.springframework.http.HttpMethod.PATCH, "/goals/**").authenticated()
+                        .requestMatchers(org.springframework.http.HttpMethod.DELETE, "/goals/**").authenticated()
                         .requestMatchers("/goals", "/goals/**").permitAll()
 
                         // 인증 필요 경로

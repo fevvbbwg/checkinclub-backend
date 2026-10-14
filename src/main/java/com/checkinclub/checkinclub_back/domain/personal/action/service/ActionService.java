@@ -12,6 +12,8 @@ import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.Acti
 import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionKind;
 import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionStatus;
 import com.checkinclub.checkinclub_back.domain.personal.action.repository.ActionRepository;
+import com.checkinclub.checkinclub_back.domain.personal.calendar.service.CalendarScheduleService;
+import com.checkinclub.checkinclub_back.domain.personal.userContext.service.UserContextService;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.CheckInHistoryResponse;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.CheckInRepository;
 import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
@@ -53,6 +55,8 @@ public class ActionService {
     private final ObjectMapper objectMapper;
     private final OllamaAIService aiService;
     private final com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService notificationCommandService;
+    private final UserContextService userContextService;
+    private final CalendarScheduleService calendarScheduleService;
 
     @Transactional
     public List<ActionResponse> generateActions(Long goalId, boolean reset) {
@@ -77,10 +81,13 @@ public class ActionService {
                 goal.getTitle(),
                 goal.getGoalType().name(),
                 typeDataJson,
-                "사용자의 맥락에 맞춰 개성 있는 레이싱 코스를 짜줘. 각 액션 설명은 짧고 간결하게 작성하고, 응답은 반드시 완성된 JSON이어야 해."
+                userContextService.getPromptSummary(goal.getUser().getId())
+                        + "\n목표 기간: " + goal.getStartDate() + "~" + goal.getTargetDate()
+                        + "\n각 액션 설명은 짧게 작성하고 완성된 JSON으로 응답해줘."
         );
 
         List<Action> savedActions = parseAndSaveActions(aiRaw, goal);
+        calendarScheduleService.confirmGoal(goalId);
         log.info("AI 액션 {}개 생성 완료: {}", savedActions.size(), goal.getTitle());
 
         return savedActions.stream()
@@ -107,10 +114,13 @@ public class ActionService {
                 goal.getTitle(),
                 goal.getGoalType().name(),
                 typeDataJson,
-                surveyContext + " (반드시 완성된 JSON으로 응답해줘.)"
+                userContextService.getPromptSummary(goal.getUser().getId()) + "\n" + surveyContext
+                        + "\n목표 기간: " + goal.getStartDate() + "~" + goal.getTargetDate()
+                        + " (반드시 완성된 JSON으로 응답해줘.)"
         );
 
         List<Action> savedActions = parseAndSaveActions(aiRaw, goal);
+        calendarScheduleService.confirmGoal(goalId);
         log.info("AI 정밀 코스 설계 완료 ({}): {}", goal.getUser().getNickname(), goal.getTitle());
 
         return savedActions.stream()
@@ -131,6 +141,7 @@ public class ActionService {
     public List<ActionCandidateGroupResponse> generateCandidates(Long goalId, String userContext) {
         Goal goal = getGoal(goalId);
 
+        calendarScheduleService.discardCandidateSchedules(goalId);
         actionRepository.deleteByGoalIdAndStatus(goalId, ActionStatus.CANDIDATE);
 
         String typeDataJson = serializeTypeSpecificData(goal);
@@ -142,7 +153,8 @@ public class ActionService {
                 goal.getTitle(),
                 goal.getGoalType().name(),
                 typeDataJson,
-                context
+                userContextService.getPromptSummary(goal.getUser().getId()) + "\n" + context
+                        + "\n목표 기간: " + goal.getStartDate() + "~" + goal.getTargetDate()
         );
 
         List<ActionCandidateGroupResponse> result = parseAndSaveCandidates(aiRaw, goal);
@@ -172,6 +184,7 @@ public class ActionService {
             a.setNextCheckinDue(calculateInitialCheckinDue(goal));
         });
 
+        calendarScheduleService.discardCandidateSchedules(goalId);
         actionRepository.findByGoalIdAndStatusOrderByCandidateGroupIdAscSequenceOrderAsc(goalId, ActionStatus.CANDIDATE)
                 .stream()
                 .filter(a -> !candidateGroupId.equals(a.getCandidateGroupId()))
@@ -179,6 +192,7 @@ public class ActionService {
 
         goal.setStatus(com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus.GOAL_ACTIVE);
 
+        calendarScheduleService.confirmGoal(goalId);
         log.info("액션 후보 선택 완료 (groupId={}): {}", candidateGroupId, goal.getTitle());
         return selected.stream().map(ActionResponse::from).collect(Collectors.toList());
     }
@@ -203,6 +217,7 @@ public class ActionService {
         }
 
         actionRepository.save(action);
+        calendarScheduleService.refreshAction(actionId);
     }
 
     private List<ActionCandidateGroupResponse> parseAndSaveCandidates(String aiRaw, Goal goal) {
@@ -229,6 +244,7 @@ public class ActionService {
                 for (JsonNode actionNode : setNode.path("actions")) {
                     Action action = buildCandidateActionFromNode(actionNode, goal, groupId);
                     savedActions.add(actionRepository.save(action));
+                    calendarScheduleService.captureSuggestions(action, actionNode);
                 }
 
                 result.add(ActionCandidateGroupResponse.builder()
@@ -242,6 +258,8 @@ public class ActionService {
 
             return result;
 
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (Exception e) {
             log.error("후보 액션 파싱 실패 (응답 잘림): {}. Fallback 실행.", e.getMessage());
             return createFallbackCandidates(goal);
@@ -280,6 +298,7 @@ public class ActionService {
     }
 
     private List<ActionCandidateGroupResponse> createFallbackCandidates(Goal goal) {
+        calendarScheduleService.rejectAutomaticFallback(goal.getUser().getId());
         long groupId = System.currentTimeMillis();
         Action fallback = buildDefaultExecutionAction(goal);
         fallback.setStatus(ActionStatus.CANDIDATE);
@@ -495,6 +514,7 @@ public class ActionService {
                     hasMeasurement = true;
                 }
                 saved.add(actionRepository.save(action));
+                calendarScheduleService.captureSuggestions(action, actionNode);
             }
 
             if (!hasMeasurement) {
@@ -502,6 +522,8 @@ public class ActionService {
             }
 
             return saved;
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (Exception e) {
             log.error("액션 파싱 실패, Fallback 생성: {}", e.getMessage());
             return createFallbackActions(goal);
@@ -545,6 +567,7 @@ public class ActionService {
     }
 
     private List<Action> createFallbackActions(Goal goal) {
+        calendarScheduleService.rejectAutomaticFallback(goal.getUser().getId());
         List<Action> actions = new ArrayList<>();
         actions.add(actionRepository.save(buildDefaultExecutionAction(goal)));
         actions.add(actionRepository.save(buildDefaultMeasurementAction(goal)));

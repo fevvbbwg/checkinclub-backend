@@ -28,6 +28,7 @@ import com.checkinclub.checkinclub_back.global.exception.ErrorCode;
 import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.service.ActionService;
+import com.checkinclub.checkinclub_back.domain.personal.calendar.service.CalendarScheduleService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -57,6 +58,7 @@ public class GoalService {
     private final DailyCheckinTaskRepository dailyCheckinTaskRepository;
     private final CheckInRepository checkInRepository;
     private final ActionService actionService;
+    private final CalendarScheduleService calendarScheduleService;
     private final com.checkinclub.checkinclub_back.domain.social.crew.repository.CrewRepository crewRepository;
     private final com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService notificationCommandService;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -338,6 +340,7 @@ public class GoalService {
         Goal goal = goalRepository.findById(goalId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.GOAL_NOT_FOUND));
         goal.softDelete();
+        calendarScheduleService.cancelGoal(goalId);
     }
 
     public List<GoalResponse> getMyGoals(Long userId, boolean includeCompleted) {
@@ -416,6 +419,7 @@ public class GoalService {
         Goal goal = goalRepository.findById(goalId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.GOAL_NOT_FOUND));
         goal.setStatus(GoalStatus.GOAL_ACTIVE);
+        calendarScheduleService.confirmGoal(goalId);
         return toGoalResponse(goal);
     }
 
@@ -424,6 +428,7 @@ public class GoalService {
         Goal goal = goalRepository.findById(goalId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.GOAL_NOT_FOUND));
         goal.setStatus(GoalStatus.PAUSED);
+        calendarScheduleService.cancelGoal(goalId);
     }
 
     @Transactional
@@ -432,6 +437,7 @@ public class GoalService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.GOAL_NOT_FOUND));
         goal.setCompletionRate(BigDecimal.valueOf(100));
         goal.markCompleted();
+        calendarScheduleService.cancelGoal(goalId);
         return toGoalResponse(goal);
     }
 

@@ -10,6 +10,7 @@ import com.checkinclub.checkinclub_back.domain.personal.goal.dto.response.*;
 import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalMedalService;
 import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalService;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionResponse;
+import com.checkinclub.checkinclub_back.domain.personal.calendar.service.CalendarScheduleService;
 import com.checkinclub.checkinclub_back.domain.personal.raceResult.dto.response.RaceResultResponse;
 import com.checkinclub.checkinclub_back.domain.personal.raceResult.service.RaceResultService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
@@ -32,6 +33,7 @@ public class GoalController {
     private final GoalMedalService goalMedalService;
     private final AIDesignHistoryService aiDesignHistoryService;
     private final RaceResultService raceResultService;
+    private final CalendarScheduleService calendarScheduleService;
 
     // 0. 목표 검증/구체화 (POST /goals/validate)
     @PostMapping("/validate")
@@ -138,12 +140,14 @@ public class GoalController {
     // [추가] 4. 목표 수정 (PATCH /goals/{goalId})
     @PatchMapping("/{goalId}")
     public ResponseEntity<GoalResponse> updateGoal(@PathVariable Long goalId, @RequestBody GoalCreateRequest request) {
+        calendarScheduleService.requireOwner(goalId, SecurityUtil.getCurrentUserId());
         return ResponseEntity.ok(goalService.updateGoal(goalId, request));
     }
 
     // [추가] 5. 목표 삭제 (DELETE /goals/{goalId})
     @DeleteMapping("/{goalId}")
     public ResponseEntity<Void> deleteGoal(@PathVariable Long goalId) {
+        calendarScheduleService.requireOwner(goalId, SecurityUtil.getCurrentUserId());
         goalService.deleteGoal(goalId);
         return ResponseEntity.noContent().build();
     }
@@ -152,17 +156,20 @@ public class GoalController {
 
     @PatchMapping("/{goalId}/start")
     public ResponseEntity<GoalResponse> startGoal(@PathVariable Long goalId) {
+        calendarScheduleService.requireOwner(goalId, SecurityUtil.getCurrentUserId());
         return ResponseEntity.ok(goalService.startGoal(goalId));
     }
 
     @PatchMapping("/{goalId}/pause")
     public ResponseEntity<Void> pauseGoal(@PathVariable Long goalId) {
+        calendarScheduleService.requireOwner(goalId, SecurityUtil.getCurrentUserId());
         goalService.pauseGoal(goalId);
         return ResponseEntity.ok().build();
     }
 
     @PatchMapping("/{goalId}/complete")
     public ResponseEntity<GoalResponse> completeGoal(@PathVariable Long goalId) {
+        calendarScheduleService.requireOwner(goalId, SecurityUtil.getCurrentUserId());
         return ResponseEntity.ok(goalService.completeGoal(goalId));
     }
 

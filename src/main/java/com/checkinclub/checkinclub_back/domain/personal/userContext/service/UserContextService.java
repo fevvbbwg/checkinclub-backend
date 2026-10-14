@@ -3,6 +3,8 @@ package com.checkinclub.checkinclub_back.domain.personal.userContext.service;
 import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.dto.AdditionalSurveyQuestion;
 import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.dto.request.AdditionalSurveyRequest;
 import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.dto.response.AdditionalSurveyResponse;
+import com.checkinclub.checkinclub_back.domain.personal.calendar.service.CalendarPromptFormatter;
+import com.checkinclub.checkinclub_back.domain.personal.calendar.service.CalendarSyncService;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
 import com.checkinclub.checkinclub_back.domain.personal.userContext.dto.request.UserContextRequest;
@@ -28,6 +30,8 @@ public class UserContextService {
     private final UserContextRepository userContextRepository;
     private final UserRepository userRepository;
     private final OllamaAIService ollamaAIService;
+    private final CalendarSyncService calendarSyncService;
+    private final CalendarPromptFormatter calendarPromptFormatter;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
 
@@ -73,11 +77,16 @@ public class UserContextService {
         return UserContextResponse.from(context);
     }
 
-    @Transactional(readOnly = true)
     public String getPromptSummary(Long userId) {
-        return userContextRepository.findByUserId(userId)
+        try {
+            calendarSyncService.refreshForPromptIfStale(userId);
+        } catch (RuntimeException e) {
+            log.warn("캘린더 최신화 확인 실패, 저장된 사용자 컨텍스트 사용 | userId={}", userId);
+        }
+        String survey = userContextRepository.findByUserId(userId)
                 .map(UserContext::toPromptSummary)
                 .orElse("사용자 상황 정보 없음. 현실적인 수준으로 설계해주세요.");
+        return survey + calendarPromptFormatter.format(calendarSyncService.getPromptData(userId));
     }
 
     @Transactional

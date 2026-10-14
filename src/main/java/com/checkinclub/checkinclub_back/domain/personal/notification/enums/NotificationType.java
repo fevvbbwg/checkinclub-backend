@@ -11,5 +11,6 @@ public enum NotificationType {
     GOAL_CREATED,
     CREW_CREATED,
     COURSE_DESIGNED,
-    SYSTEM
+    SYSTEM,
+    CALENDAR_RECONNECT
 }
