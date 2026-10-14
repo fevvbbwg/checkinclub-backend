@@ -66,4 +66,13 @@ public interface GoalRepository  extends JpaRepository<Goal, Long> {
             ORDER BY COALESCE(g.originalGoalId, g.id) ASC, g.startDate ASC, g.id ASC
             """)
     List<Goal> findHistoryGoalsByUserId(@Param("userId") Long userId);
+
+    // 완주 리포트를 아직 못 받은 지난 레이스 — 평가가 끝난 목표만
+    @Query("""
+            SELECT g FROM Goal g
+            WHERE g.isEvaluated = true
+              AND g.targetDate >= :from
+              AND g.status <> com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus.DELETED
+            """)
+    List<Goal> findEvaluatedSince(@Param("from") LocalDate from);
 }

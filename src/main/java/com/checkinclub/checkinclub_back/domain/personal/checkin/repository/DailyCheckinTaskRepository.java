@@ -34,4 +34,6 @@ public interface DailyCheckinTaskRepository extends JpaRepository<DailyCheckinTa
             LocalDate startDate,
             LocalDate endDate
     );
+
+    List<DailyCheckinTask> findByUserIdAndTaskDateBetween(Long userId, LocalDate startDate, LocalDate endDate);
 }

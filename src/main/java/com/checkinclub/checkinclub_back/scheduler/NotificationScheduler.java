@@ -69,13 +69,13 @@ public class NotificationScheduler {
                 Integer streakBox = user.getCurrentStreak();
                 int streak = streakBox == null ? 0 : streakBox;
                 String body = String.format(
-                        "이번 주 활동 리포트가 준비됐어요! 현재 연속 %d일 — 홈에서 AI 분석을 확인해보세요.", streak);
+                        "지난주 퍼스널 리포트가 준비됐어요! 현재 연속 %d일 — 나의 유형과 처방을 확인해보세요.", streak);
                 notificationCommandService.notify(
                         user,
                         NotificationType.AI_REPORT,
                         "이번 주 AI 분석 리포트 도착",
                         body,
-                        "/main/MainScreen"
+                        "/report"
                 );
             } catch (Exception e) {
                 log.warn("[알림] AI 리포트 알림 실패 userId={}: {}", user.getId(), e.getMessage());
