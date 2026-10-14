@@ -342,7 +342,28 @@ public class CheckInService {
             ActionKind kind = ActionKind.valueOf(filter.toUpperCase());
             checkIns = checkInRepository.findByAction_Kind(kind, pageable);
         }
-        return checkIns.map(CheckInFeedResponse::from);
+        List<Long> checkInIds = checkIns.getContent().stream().map(CheckIn::getId).toList();
+        Map<Long, Map<String, Integer>> reactionCountsMap =
+                (checkInIds.isEmpty() ? List.<Object[]>of() : checkInReactionRepository.countByCheckInIdsGroupByEmoji(checkInIds)).stream()
+                        .collect(Collectors.groupingBy(
+                                row -> (Long) row[0],
+                                Collectors.toMap(row -> (String) row[1], row -> ((Long) row[2]).intValue())
+                        ));
+        Map<Long, Integer> commentCountsMap =
+                (checkInIds.isEmpty() ? List.<Object[]>of() : checkInCommentRepository.countByCheckInIds(checkInIds)).stream()
+                        .collect(Collectors.toMap(
+                                row -> (Long) row[0],
+                                row -> ((Long) row[1]).intValue()
+                        ));
+
+        return checkIns.map(checkIn -> {
+            CheckInFeedResponse response = CheckInFeedResponse.from(checkIn);
+            Map<String, Integer> reactions = reactionCountsMap.getOrDefault(checkIn.getId(), Map.of());
+            response.setReactionCounts(reactions);
+            response.setLikeCount(reactions.getOrDefault(LIKE_EMOJI, 0));
+            response.setCommentCount(commentCountsMap.getOrDefault(checkIn.getId(), 0));
+            return response;
+        });
     }
 
     public void deleteCheckInByAdmin(Long checkInId) {

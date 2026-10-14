@@ -169,7 +169,7 @@ public class UserService {
     public Page<AdminUserResponse> getAdminUserList(String search, Pageable pageable) {
         Page<User> users;
         if (search != null && !search.isBlank()) {
-            users = userRepository.findByNicknameContainingOrEmailContaining(search, search, pageable);
+            users = userRepository.findByUsernameContainingOrNicknameContainingOrEmailContaining(search, search, search, pageable);
         } else {
             users = userRepository.findAll(pageable);
         }

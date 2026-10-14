@@ -22,5 +22,5 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findByConsecutiveFailuresGreaterThanEqual(int failures);
 
     // 🚀 관리자(Admin) 회원 검색 및 페이징 조회용 메서드 추가
-    Page<User> findByNicknameContainingOrEmailContaining(String nickname, String email, Pageable pageable);
+    Page<User> findByUsernameContainingOrNicknameContainingOrEmailContaining(String username, String nickname, String email, Pageable pageable);
 }

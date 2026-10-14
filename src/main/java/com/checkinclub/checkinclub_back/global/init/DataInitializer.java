@@ -582,7 +582,7 @@ public class DataInitializer {
         userRepository.save(User.builder()
                 .username(username)
                 .nickname("로컬 관리자")
-                .email("local_admin@checkinclub.local")
+                .email(username + "@checkinclub.local")
                 .passwordHash(passwordEncoder.encode(password))
                 .role("ROLE_ADMIN")
                 .status("ACTIVE")
