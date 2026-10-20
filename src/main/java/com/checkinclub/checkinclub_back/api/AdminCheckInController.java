@@ -2,6 +2,7 @@ package com.checkinclub.checkinclub_back.api;
 
 import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.CheckInFeedResponse;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.service.CheckInService;
+import com.checkinclub.checkinclub_back.domain.adminconsole.service.AdminActionAuditService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 public class AdminCheckInController {
 
     private final CheckInService checkInService;
+    private final AdminActionAuditService audit;
 
     @Operation(summary = "전체 체크인 목록 조회 (관리자용 페이징)")
     @GetMapping
@@ -39,6 +41,7 @@ public class AdminCheckInController {
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<ApiResponse<Void>> deleteCheckInByAdmin(@PathVariable Long checkInId) {
         checkInService.deleteCheckInByAdmin(checkInId);
+        audit.record("체크인 삭제", "CHECKIN", checkInId);
         return ResponseEntity.ok(ApiResponse.success(null, "체크인이 성공적으로 삭제/블라인드 처리되었습니다."));
     }
 }

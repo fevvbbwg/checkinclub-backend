@@ -2,6 +2,7 @@ package com.checkinclub.checkinclub_back.api;
 
 import com.checkinclub.checkinclub_back.domain.social.crew.dto.response.CrewSummaryResponse;
 import com.checkinclub.checkinclub_back.domain.social.crew.service.CrewCommandService;
+import com.checkinclub.checkinclub_back.domain.adminconsole.service.AdminActionAuditService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.*;
 public class AdminCrewController {
 
     private final CrewCommandService crewCommandService;
+    private final AdminActionAuditService audit;
 
     @Operation(summary = "전체 크루 목록 조회 (관리자용 페이징/검색)")
     @GetMapping
@@ -38,6 +40,7 @@ public class AdminCrewController {
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<ApiResponse<Void>> deleteCrewByAdmin(@PathVariable Long crewId) {
         crewCommandService.deleteCrewByAdmin(crewId);
+        audit.record("크루 삭제", "CREW", crewId);
         return ResponseEntity.ok(ApiResponse.success(null, "크루가 성공적으로 삭제되었습니다."));
     }
 }

@@ -4,6 +4,7 @@ import com.checkinclub.checkinclub_back.domain.adminconsole.entity.AdminConsoleR
 import com.checkinclub.checkinclub_back.domain.adminconsole.repository.AdminConsoleRecordRepository;
 import com.checkinclub.checkinclub_back.domain.adminconsole.service.AdminConsoleRecordService;
 import com.checkinclub.checkinclub_back.domain.adminconsole.service.AdminConsoleRecordService.RecordInput;
+import com.checkinclub.checkinclub_back.domain.adminconsole.service.AdminRecordRealtimeService;
 import com.checkinclub.checkinclub_back.domain.personal.user.service.UserService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
 import lombok.RequiredArgsConstructor;
@@ -11,11 +12,13 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestController
 @RequestMapping("/api/admin/records")
@@ -24,6 +27,16 @@ public class AdminConsoleRecordController {
     private final AdminConsoleRecordService service;
     private final AdminConsoleRecordRepository records;
     private final UserService users;
+    private final AdminRecordRealtimeService realtime;
+
+    @GetMapping(value = "/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter events(@RequestParam String type) {
+        String normalizedType = type.toUpperCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("ALL", "REPORT", "USER_DATA_REQUEST", "USER_ACTIVITY", "ADMIN_SESSION", "ADMIN_AUDIT", "PUSH").contains(normalizedType)) {
+            throw new IllegalArgumentException("지원하지 않는 실시간 이벤트 유형입니다.");
+        }
+        return realtime.subscribe(normalizedType);
+    }
 
     @GetMapping
     public ResponseEntity<ApiResponse<Page<AdminConsoleRecord>>> list(
@@ -73,6 +86,17 @@ public class AdminConsoleRecordController {
         request.setContent(request.getContent() == null || request.getContent().isBlank()
                 ? completedNote
                 : request.getContent() + "\n" + completedNote);
+        realtime.publishAfterCommit("USER_DATA_REQUEST", request.getId());
+        AdminConsoleRecord audit = new AdminConsoleRecord();
+        audit.setRecordType("ADMIN_AUDIT");
+        audit.setTitle("회원 탈퇴 요청 처리 · USER #" + request.getRelatedId());
+        audit.setContent("회원 요청에 따라 계정을 삭제했습니다.");
+        audit.setStatus("RECORDED"); audit.setPriority("NORMAL"); audit.setRelatedId(request.getRelatedId());
+        var authentication = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        audit.setActorName(authentication == null ? "unknown" : authentication.getName());
+        records.save(audit);
+        realtime.publishAfterCommit("ADMIN_AUDIT", audit.getId());
+        realtime.publishAfterCommit("USER_ACTIVITY", null);
         return ResponseEntity.ok(ApiResponse.success(request, "탈퇴 요청과 회원 계정을 처리했습니다."));
     }
 }

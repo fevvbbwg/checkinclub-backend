@@ -21,6 +21,7 @@ import java.util.Locale;
 public class AdminConsoleRecordService {
     private final AdminConsoleRecordRepository repository;
     private final CheckInRepository checkInRepository;
+    private final AdminRecordRealtimeService realtime;
 
     @Transactional(readOnly = true)
     public Page<AdminConsoleRecord> list(String type, String status, String search, Pageable pageable) {
@@ -63,6 +64,8 @@ public class AdminConsoleRecordService {
         row.setMetadata(input.metadata());
         row.setActorName(currentActor());
         AdminConsoleRecord saved = repository.save(row);
+        realtime.publishAfterCommit(saved.getRecordType(), saved.getId());
+        realtime.publishAfterCommit("USER_ACTIVITY", null);
         audit("CREATE", saved);
         return saved;
     }
@@ -78,6 +81,8 @@ public class AdminConsoleRecordService {
         if (input.metadata() != null) row.setMetadata(input.metadata());
         row.setActorName(currentActor());
         AdminConsoleRecord saved = repository.save(row);
+        realtime.publishAfterCommit(saved.getRecordType(), saved.getId());
+        realtime.publishAfterCommit("USER_ACTIVITY", null);
         audit("UPDATE", saved);
         return saved;
     }
@@ -87,6 +92,8 @@ public class AdminConsoleRecordService {
         row.setStatus("ARCHIVED");
         row.setActorName(currentActor());
         AdminConsoleRecord saved = repository.save(row);
+        realtime.publishAfterCommit(saved.getRecordType(), saved.getId());
+        realtime.publishAfterCommit("USER_ACTIVITY", null);
         audit("ARCHIVE", saved);
         return saved;
     }
@@ -101,7 +108,8 @@ public class AdminConsoleRecordService {
         audit.setPriority("NORMAL");
         audit.setRelatedId(target.getId());
         audit.setActorName(currentActor());
-        repository.save(audit);
+        AdminConsoleRecord saved = repository.save(audit);
+        realtime.publishAfterCommit("ADMIN_AUDIT", saved.getId());
     }
 
     private static String normalizeType(String value) {

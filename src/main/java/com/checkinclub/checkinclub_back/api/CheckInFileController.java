@@ -5,6 +5,7 @@ import com.checkinclub.checkinclub_back.domain.personal.checkin.service.CheckInF
 import com.checkinclub.checkinclub_back.domain.test.MinioService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -18,7 +19,13 @@ public class CheckInFileController {
     private final CheckInFileService checkInFileService;
     private final MinioService minioService;
 
-    private FileUploadResponse uploadToMinio(MultipartFile file) {
+    @Value("${file.storage:minio}")
+    private String storage;
+
+    private FileUploadResponse uploadImage(MultipartFile file) {
+        if ("local".equalsIgnoreCase(storage)) {
+            return checkInFileService.uploadCheckInImage(file);
+        }
         String url = minioService.uploadFile(file);
         return FileUploadResponse.builder()
                 .imageUrl(url)
@@ -32,7 +39,7 @@ public class CheckInFileController {
             @RequestPart("file") MultipartFile file
     ) {
         return ResponseEntity.ok(
-                ApiResponse.success(uploadToMinio(file), "체크인 이미지 업로드 완료")
+                ApiResponse.success(uploadImage(file), "체크인 이미지 업로드 완료")
         );
     }
 
@@ -40,13 +47,13 @@ public class CheckInFileController {
     public ResponseEntity<ApiResponse<FileUploadResponse>> uploadCrewImage(
             @RequestPart("file") MultipartFile file
     ) {
-        return ResponseEntity.ok(ApiResponse.success(uploadToMinio(file), "크루 커버 이미지 업로드 완료"));
+        return ResponseEntity.ok(ApiResponse.success(uploadImage(file), "크루 커버 이미지 업로드 완료"));
     }
 
     @PostMapping("/profile-image")
     public ResponseEntity<ApiResponse<FileUploadResponse>> uploadProfileImage(
             @RequestPart("file") MultipartFile file
     ) {
-        return ResponseEntity.ok(ApiResponse.success(uploadToMinio(file), "프로필 이미지 업로드 완료"));
+        return ResponseEntity.ok(ApiResponse.success(uploadImage(file), "프로필 이미지 업로드 완료"));
     }
 }

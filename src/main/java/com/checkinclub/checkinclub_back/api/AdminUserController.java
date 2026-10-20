@@ -2,6 +2,7 @@ package com.checkinclub.checkinclub_back.api;
 
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.AdminUserResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.service.UserService;
+import com.checkinclub.checkinclub_back.domain.adminconsole.service.AdminActionAuditService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,12 +22,14 @@ import org.springframework.web.bind.annotation.*;
 public class AdminUserController {
 
     private final UserService userService;
+    private final AdminActionAuditService audit;
 
 
     @PostMapping
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<ApiResponse<AdminUserResponse>> createAdmin(@RequestBody CreateAdminInput input) {
         AdminUserResponse user = userService.createAdminUser(input.username(), input.email(), input.nickname(), input.password());
+        audit.record("관리자 계정 생성", "USER", user.getId());
         return ResponseEntity.ok(ApiResponse.success(user, "관리자 계정 생성 성공"));
     }
 
@@ -54,7 +57,9 @@ public class AdminUserController {
     @PatchMapping("/{userId}/status")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<ApiResponse<AdminUserResponse>> updateUserStatus(@PathVariable Long userId, @RequestBody StatusInput input) {
-        return ResponseEntity.ok(ApiResponse.success(userService.updateAdminUserStatus(userId, input.status()), "회원 상태 변경 성공"));
+        var updated = userService.updateAdminUserStatus(userId, input.status());
+        audit.record("회원 상태 변경", "USER", userId);
+        return ResponseEntity.ok(ApiResponse.success(updated, "회원 상태 변경 성공"));
     }
 
     public record StatusInput(String status) {}
@@ -62,7 +67,9 @@ public class AdminUserController {
     @PostMapping("/{userId}/rewards")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<ApiResponse<AdminUserResponse>> adjustRewards(@PathVariable Long userId, @RequestBody RewardInput input) {
-        return ResponseEntity.ok(ApiResponse.success(userService.adjustAdminUserRewards(userId, input.expDelta(), input.ptDelta(), input.reason()), "회원 보상 조정 성공"));
+        var updated = userService.adjustAdminUserRewards(userId, input.expDelta(), input.ptDelta(), input.reason());
+        audit.record("회원 보상 조정", "USER", userId);
+        return ResponseEntity.ok(ApiResponse.success(updated, "회원 보상 조정 성공"));
     }
 
     public record RewardInput(Integer expDelta, Integer ptDelta, String reason) {}
@@ -71,6 +78,7 @@ public class AdminUserController {
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<ApiResponse<Void>> deleteUserByAdmin(@PathVariable Long userId) {
         userService.deleteUserByAdmin(userId);
+        audit.record("회원 삭제", "USER", userId);
         return ResponseEntity.ok(ApiResponse.success(null, "회원이 성공적으로 처리/삭제되었습니다."));
     }
 }

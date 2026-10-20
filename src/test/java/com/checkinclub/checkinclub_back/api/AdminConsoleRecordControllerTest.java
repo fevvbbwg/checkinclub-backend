@@ -3,6 +3,7 @@ package com.checkinclub.checkinclub_back.api;
 import com.checkinclub.checkinclub_back.domain.adminconsole.entity.AdminConsoleRecord;
 import com.checkinclub.checkinclub_back.domain.adminconsole.repository.AdminConsoleRecordRepository;
 import com.checkinclub.checkinclub_back.domain.adminconsole.service.AdminConsoleRecordService;
+import com.checkinclub.checkinclub_back.domain.adminconsole.service.AdminRecordRealtimeService;
 import com.checkinclub.checkinclub_back.domain.personal.user.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +37,8 @@ class AdminConsoleRecordControllerTest {
     private AdminConsoleRecordRepository records;
     @Mock
     private UserService users;
+    @Mock
+    private AdminRecordRealtimeService realtime;
 
     @InjectMocks
     private AdminConsoleRecordController controller;

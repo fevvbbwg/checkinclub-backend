@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class UserActivityRecordService {
     private final AdminConsoleRecordRepository records;
+    private final AdminRecordRealtimeService realtime;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void record(String actorName, String action, String method, String path, Long relatedId) {
@@ -22,6 +23,7 @@ public class UserActivityRecordService {
         record.setPriority("NORMAL");
         record.setActorName(actorName);
         record.setRelatedId(relatedId);
-        records.save(record);
+        AdminConsoleRecord saved = records.save(record);
+        realtime.publishAfterCommit("USER_ACTIVITY", saved.getId());
     }
 }

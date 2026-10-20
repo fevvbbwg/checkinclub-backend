@@ -81,7 +81,7 @@ public class SecurityConfig {
                         .requestMatchers("/query/crews/me").authenticated()
 
                         // 전체 허용 API 경로
-                        .requestMatchers("/crew/**", "/feeds/**", "/images/**", "/query/**").permitAll()
+                        .requestMatchers("/crew/**", "/feeds/**", "/images/**", "/uploads/**", "/query/**").permitAll()
                         .requestMatchers("/users/signup", "/users/login", "/users/find-id", "/users/reset-password").permitAll()
                         .requestMatchers("/users", "/users/**").authenticated()
                         .requestMatchers(org.springframework.http.HttpMethod.POST, "/actions/**").authenticated()

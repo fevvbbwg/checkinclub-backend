@@ -64,6 +64,7 @@ public class AdminBootstrapInitializer implements ApplicationRunner {
                 .email(email)
                 .passwordHash(passwordEncoder.encode(password))
                 .role("ROLE_ADMIN")
+                .status("ACTIVE")
                 .nickname("관리자")
                 .energy(100)
                 .vehicleLevel(1)

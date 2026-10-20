@@ -2,6 +2,7 @@ package com.checkinclub.checkinclub_back.api;
 
 import com.checkinclub.checkinclub_back.domain.adminconsole.entity.AdminConsoleRecord;
 import com.checkinclub.checkinclub_back.domain.adminconsole.repository.AdminConsoleRecordRepository;
+import com.checkinclub.checkinclub_back.domain.adminconsole.service.AdminRecordRealtimeService;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
 import com.checkinclub.checkinclub_back.dto.request.PasswordFindRequest;
@@ -34,6 +35,7 @@ public class AuthController {
     private final JwtTokenProvider jwtTokenProvider;
     private final PasswordEncoder passwordEncoder; // 1. 정석 검증을 위해 주입
     private final AdminConsoleRecordRepository adminRecordRepository;
+    private final AdminRecordRealtimeService realtime;
 
     @Operation(summary = "로그인 및 토큰 발급")
     @PostMapping("/login")
@@ -71,7 +73,8 @@ public class AuthController {
             session.setContent(user.getEmail());
             session.setStatus("TOKEN_ISSUED");
             session.setActorName(user.getUsername());
-            adminRecordRepository.save(session);
+            AdminConsoleRecord saved = adminRecordRepository.save(session);
+            realtime.publishAfterCommit("ADMIN_SESSION", saved.getId());
         }
 
         Map<String, String> response = new HashMap<>();

@@ -37,12 +37,16 @@ public class CheckInFileService {
 
             String originalFilename = StringUtils.cleanPath(file.getOriginalFilename());
             String extension = extractExtension(originalFilename);
-            String storedFilename = UUID.randomUUID() + (extension.isBlank() ? "" : "." + extension);
+            if (!java.util.Set.of("jpg", "jpeg", "png", "webp", "gif").contains(extension)) {
+                throw new IllegalArgumentException("지원하지 않는 이미지 형식입니다.");
+            }
+            String storedFilename = UUID.randomUUID() + "." + extension;
 
             Path targetPath = uploadPath.resolve(storedFilename);
             file.transferTo(targetPath.toFile());
 
-            String imageUrl = accessUrlPrefix + "/" + storedFilename;
+            String imageUrl = (accessUrlPrefix.endsWith("/")
+                    ? accessUrlPrefix : accessUrlPrefix + "/") + storedFilename;
 
             log.info("체크인 이미지 업로드 완료: {}", imageUrl);
 

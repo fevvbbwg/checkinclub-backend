@@ -1,5 +1,6 @@
 package com.checkinclub.checkinclub_back.domain.test;
 
+import com.checkinclub.checkinclub_back.domain.personal.checkin.service.CheckInFileService;
 import io.minio.BucketExistsArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
@@ -20,6 +21,7 @@ import java.util.UUID;
 public class MinioService {
 
     private final MinioClient minioClient;
+    private final CheckInFileService localFiles;
 
     @Value("${minio.bucket}")
     private String bucketName;
@@ -27,8 +29,12 @@ public class MinioService {
     @Value("${minio.public-endpoint:${minio.endpoint}}")
     private String publicEndpoint;
 
+    @Value("${file.storage:minio}")
+    private String storage;
+
     @PostConstruct
     public void init() {
+        if ("local".equalsIgnoreCase(storage)) return;
         try {
             boolean exists = minioClient.bucketExists(
                     BucketExistsArgs.builder().bucket(bucketName).build());
@@ -49,6 +55,9 @@ public class MinioService {
     }
 
     public String uploadFile(MultipartFile file) {
+        if ("local".equalsIgnoreCase(storage)) {
+            return localFiles.uploadCheckInImage(file).getImageUrl();
+        }
         try {
             String original = file.getOriginalFilename();
             String ext = "";

@@ -2,6 +2,7 @@ package com.checkinclub.checkinclub_back.api;
 
 import com.checkinclub.checkinclub_back.domain.adminconsole.entity.AdminConsoleRecord;
 import com.checkinclub.checkinclub_back.domain.adminconsole.repository.AdminConsoleRecordRepository;
+import com.checkinclub.checkinclub_back.domain.adminconsole.service.AdminRecordRealtimeService;
 import com.checkinclub.checkinclub_back.domain.personal.notification.enums.NotificationType;
 import com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
@@ -19,6 +20,7 @@ public class AdminPushController {
     private final UserRepository users;
     private final NotificationCommandService notifications;
     private final AdminConsoleRecordRepository records;
+    private final AdminRecordRealtimeService realtime;
 
     @PostMapping("/send")
     @Transactional
@@ -31,9 +33,9 @@ public class AdminPushController {
         AdminConsoleRecord log = new AdminConsoleRecord();
         log.setRecordType("PUSH"); log.setTitle(input.title().trim()); log.setContent(input.body().trim());
         log.setStatus("SENT"); log.setActorName(org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName());
-        log.setMetadata("recipients=" + recipients.size()); records.save(log);
+        log.setMetadata("recipients=" + recipients.size()); records.save(log); realtime.publishAfterCommit("PUSH", log.getId());
         AdminConsoleRecord audit = new AdminConsoleRecord(); audit.setRecordType("ADMIN_AUDIT"); audit.setTitle("푸시 발송 · " + input.title().trim());
-        audit.setContent("수신 대상 " + recipients.size() + "명"); audit.setStatus("RECORDED"); audit.setActorName(log.getActorName()); audit.setRelatedId(log.getId()); records.save(audit);
+        audit.setContent("수신 대상 " + recipients.size() + "명"); audit.setStatus("RECORDED"); audit.setActorName(log.getActorName()); audit.setRelatedId(log.getId()); records.save(audit); realtime.publishAfterCommit("ADMIN_AUDIT", audit.getId()); realtime.publishAfterCommit("USER_ACTIVITY", null);
         return ResponseEntity.ok(ApiResponse.success(Map.of("recipientCount", recipients.size()), "푸시 알림 요청을 처리했습니다."));
     }
 

@@ -29,8 +29,11 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         String absolutePath = Paths.get(uploadDir).toAbsolutePath().normalize().toUri().toString();
+        if (!absolutePath.endsWith("/")) absolutePath += "/";
 
-        registry.addResourceHandler(accessUrlPrefix + "/**")
+        String pathPrefix = accessUrlPrefix.endsWith("/")
+                ? accessUrlPrefix.substring(0, accessUrlPrefix.length() - 1) : accessUrlPrefix;
+        registry.addResourceHandler(pathPrefix + "/**")
                 .addResourceLocations(absolutePath);
     }
 }
