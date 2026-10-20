@@ -40,6 +40,8 @@ public class CheckInFeedResponse {
     private BigDecimal valueReported;
     private Long distanceEarned;
 
+
+
     private Map<String, Integer> reactionCounts;
     private List<String> myReactions;
 
@@ -49,6 +51,18 @@ public class CheckInFeedResponse {
     private int commentCount;
 
     public static CheckInFeedResponse from(CheckIn checkIn) {
+
+        return from(checkIn, Collections.emptyMap(), Collections.emptyList(), 0, false, 0);
+    }
+
+    public static CheckInFeedResponse from(
+            CheckIn checkIn,
+            Map<String, Integer> reactionCounts,
+            List<String> myReactions,
+            int likeCount,
+            boolean isLikedByMe,
+            int commentCount
+    ) {
         return CheckInFeedResponse.builder()
                 .checkInId(checkIn.getId())
                 .userId(checkIn.getUser() != null ? checkIn.getUser().getId() : null)
@@ -82,9 +96,11 @@ public class CheckInFeedResponse {
                 .status(checkIn.getStatus() != null ? checkIn.getStatus().name() : null)
                 .valueReported(checkIn.getValueReported())
                 .distanceEarned(checkIn.getDistanceEarned())
-                .reactionCounts(Collections.emptyMap())
-                .myReactions(Collections.emptyList())
-                .commentCount(0)
+                .reactionCounts(reactionCounts)
+                .myReactions(myReactions)
+                .likeCount(likeCount)
+                .isLikedByMe(isLikedByMe)
+                .commentCount(commentCount)
                 .build();
     }
 }

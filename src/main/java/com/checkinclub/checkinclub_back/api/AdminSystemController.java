@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.lang.management.ManagementFactory;
 import java.time.Duration;
-import java.util.List;
 import java.util.Locale;
 
 @RestController
@@ -19,26 +18,26 @@ public class AdminSystemController {
     @GetMapping("/status")
     public ResponseEntity<ApiResponse<AdminSystemStatusResponse>> getSystemStatus() {
         var os = ManagementFactory.getOperatingSystemMXBean();
-        double cpuUsage = os instanceof com.sun.management.OperatingSystemMXBean extended
-                ? roundPercent(extended.getCpuLoad() * 100)
-                : 0;
+        Double cpuUsage = os instanceof com.sun.management.OperatingSystemMXBean extended
+                ? nullablePercent(extended.getCpuLoad() * 100)
+                : null;
         Runtime runtime = Runtime.getRuntime();
-        double memoryUsage = runtime.maxMemory() > 0
-                ? roundPercent((double) (runtime.totalMemory() - runtime.freeMemory()) / runtime.maxMemory() * 100)
-                : 0;
+        Double memoryUsage = runtime.maxMemory() > 0
+                ? nullablePercent((double) (runtime.totalMemory() - runtime.freeMemory()) / runtime.maxMemory() * 100)
+                : null;
         String uptime = formatUptime(ManagementFactory.getRuntimeMXBean().getUptime());
 
         AdminSystemStatusResponse response = AdminSystemStatusResponse.builder()
                 .cpuUsage(cpuUsage)
                 .memoryUsage(memoryUsage)
                 .uptime(uptime)
-                .tasks(List.of())
+                .tasks(null)
                 .build();
         return ResponseEntity.ok(ApiResponse.success(response, "시스템 상태 조회 성공"));
     }
 
-    private static double roundPercent(double value) {
-        if (!Double.isFinite(value) || value < 0) return 0;
+    private static Double nullablePercent(double value) {
+        if (!Double.isFinite(value) || value < 0) return null;
         return Math.round(value * 10.0) / 10.0;
     }
 

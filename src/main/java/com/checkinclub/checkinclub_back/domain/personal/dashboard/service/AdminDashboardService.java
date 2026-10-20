@@ -33,8 +33,8 @@ public class AdminDashboardService {
                 crewRepository.countByStatus(CrewStatus.IN_PROGRESS);
 
         var os = java.lang.management.ManagementFactory.getOperatingSystemMXBean();
-        double cpuLoad = os instanceof com.sun.management.OperatingSystemMXBean extended ? extended.getCpuLoad() : 0;
-        double systemLoad = !Double.isFinite(cpuLoad) || cpuLoad < 0 ? 0 : Math.round(cpuLoad * 1000.0) / 10.0;
+        double cpuLoad = os instanceof com.sun.management.OperatingSystemMXBean extended ? extended.getCpuLoad() : -1;
+        Double systemLoad = !Double.isFinite(cpuLoad) || cpuLoad < 0 ? null : Math.round(cpuLoad * 1000.0) / 10.0;
 
         return AdminDashboardResponse.builder()
                 .totalUsers((int) totalUsers)

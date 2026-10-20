@@ -8,14 +8,14 @@ import java.util.List;
 @Getter
 @Builder
 public class AdminAiStatusResponse {
-    private double acceptanceRate;   // 재설계 수락률 (ex: 68.2)
+    private Double acceptanceRate;   // 결정된 추천이 없으면 null
     private int acceptedCount;      // 수락 건수
     private int rejectedCount;      // 거절 건수
-    private double llmSuccessRate;   // LLM 성공률 (ex: 99.1)
-    private double groqSuccessRate;  // Groq 성공률 (ex: 99.6)
-    private double ollamaSuccessRate;// Ollama 성공률 (ex: 98.2)
-    private int avgResponseTimeMs;  // 평균 응답 시간 (ex: 320ms)
-    private List<ModelUsage> modelUsages; // 모델별 사용량
+    private Double llmSuccessRate;   // telemetry 미수집 시 null
+    private Double groqSuccessRate;  // telemetry 미수집 시 null
+    private Double ollamaSuccessRate;// telemetry 미수집 시 null
+    private Integer avgResponseTimeMs;  // telemetry 미수집 시 null
+    private List<ModelUsage> modelUsages; // telemetry 미수집 시 null
     private boolean telemetryAvailable; // 모델 호출 telemetry 수집 여부
 
     @Getter

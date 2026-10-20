@@ -23,17 +23,17 @@ public class AdminAiController {
         long accepted = recommendationRepository.countByStatus("APPROVED");
         long rejected = recommendationRepository.countByStatus("REJECTED");
         long decided = accepted + rejected;
-        double acceptanceRate = decided == 0 ? 0 : Math.round((double) accepted / decided * 1000.0) / 10.0;
+        Double acceptanceRate = decided == 0 ? null : Math.round((double) accepted / decided * 1000.0) / 10.0;
 
         AdminAiStatusResponse response = AdminAiStatusResponse.builder()
                 .acceptanceRate(acceptanceRate)
                 .acceptedCount(Math.toIntExact(accepted))
                 .rejectedCount(Math.toIntExact(rejected))
-                .llmSuccessRate(0)
-                .groqSuccessRate(0)
-                .ollamaSuccessRate(0)
-                .avgResponseTimeMs(0)
-                .modelUsages(List.of())
+                .llmSuccessRate(null)
+                .groqSuccessRate(null)
+                .ollamaSuccessRate(null)
+                .avgResponseTimeMs(null)
+                .modelUsages(null)
                 .telemetryAvailable(false)
                 .build();
 

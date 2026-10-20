@@ -48,12 +48,12 @@ import java.time.LocalTime;
 import java.util.Map;
 
 /**
- * local 프로파일에서만 실행되는 시나리오 시드 데이터 생성기
+ * local-seed 프로파일을 명시적으로 활성화했을 때만 실행되는 시나리오 시드 데이터 생성기
  * 3개 크루, 8명 사용자, 다양한 체크인 패턴을 생성합니다.
  */
 @Slf4j
 @Component
-@org.springframework.context.annotation.Profile("local")
+@org.springframework.context.annotation.Profile("local-seed")
 @RequiredArgsConstructor
 public class DataInitializer {
 
@@ -70,12 +70,17 @@ public class DataInitializer {
     private final AIDesignHistoryRepository aiDesignHistoryRepository;
     private final PasswordEncoder passwordEncoder;
 
-    @Value("${local-seed.password}")
+    @Value("${local-seed.password:}")
     private String localSeedPassword;
 
     @PostConstruct
     @Transactional
     public void init() {
+        if (localSeedPassword == null || localSeedPassword.isBlank()) {
+            log.info("[DataInitializer] local-seed.password가 설정되지 않아 샘플 데이터 생성을 건너뜁니다.");
+            return;
+        }
+
         if (userRepository.existsByUsername("godlife_racer")) {
             log.info("[DataInitializer] 시드 데이터가 이미 존재합니다. 건너뜁니다.");
             return;

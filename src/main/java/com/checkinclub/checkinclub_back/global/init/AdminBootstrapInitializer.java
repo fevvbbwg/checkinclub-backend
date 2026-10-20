@@ -35,6 +35,9 @@ public class AdminBootstrapInitializer implements ApplicationRunner {
     @Value("${admin.bootstrap.email:admin@checkinclub.local}")
     private String email;
 
+    @Value("${admin.bootstrap.reset-password:false}")
+    private boolean resetPassword;
+
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
@@ -48,7 +51,11 @@ public class AdminBootstrapInitializer implements ApplicationRunner {
             if (!"ROLE_ADMIN".equals(user.getRole())) {
                 user.setRole("ROLE_ADMIN");
                 log.info("Configured bootstrap account '{}' was granted ROLE_ADMIN.", username);
-            } else {
+            }
+            if (resetPassword) {
+                user.setPasswordHash(passwordEncoder.encode(password));
+                log.info("Configured bootstrap password was applied to account '{}'.", username);
+            } else if ("ROLE_ADMIN".equals(user.getRole())) {
                 log.info("Bootstrap admin account '{}' already exists.", username);
             }
             ensureProfile(user);
