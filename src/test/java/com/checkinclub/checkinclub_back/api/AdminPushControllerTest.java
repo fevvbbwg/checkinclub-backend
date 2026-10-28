@@ -38,7 +38,7 @@ class AdminPushControllerTest {
     @Test void sendsOnlyToActiveTokenRecipientsAndRecordsPushAndAuditWithoutCallingExpoDirectly() {
         User recipient = User.builder().id(12L).username("test-recipient").email("test@example.local")
                 .nickname("Test Recipient").role("ROLE_USER").status("ACTIVE").pushToken("ExponentPushToken[test]").build();
-        when(users.findAllByStatusAndPushTokenIsNotNull("ACTIVE")).thenReturn(List.of(recipient));
+        when(users.findAllByStatusAndPushTokenStartingWith("ACTIVE", "ExponentPushToken")).thenReturn(List.of(recipient));
         when(records.save(any(AdminConsoleRecord.class))).thenAnswer(call -> call.getArgument(0));
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("codex-test-admin", "", List.of()));
@@ -50,8 +50,8 @@ class AdminPushControllerTest {
         ArgumentCaptor<AdminConsoleRecord> saved = ArgumentCaptor.forClass(AdminConsoleRecord.class);
         verify(records, times(2)).save(saved.capture());
         assertEquals("PUSH", saved.getAllValues().get(0).getRecordType());
-        assertEquals("SENT", saved.getAllValues().get(0).getStatus());
-        assertEquals("recipients=1", saved.getAllValues().get(0).getMetadata());
+        assertEquals("REQUESTED", saved.getAllValues().get(0).getStatus());
+        assertEquals("scope=ALL, recipients=1", saved.getAllValues().get(0).getMetadata());
         assertEquals("ADMIN_AUDIT", saved.getAllValues().get(1).getRecordType());
         verify(realtime).publishAfterCommit("PUSH", null);
         verify(realtime).publishAfterCommit("ADMIN_AUDIT", null);

@@ -37,12 +37,19 @@ public interface CheckInRepository extends JpaRepository<CheckIn, Long> {
 
     long countByUserId(Long userId);
 
+    long countByCheckinDate(LocalDate checkinDate);
+
+    @Query("SELECT c.checkinDate, COUNT(c) FROM CheckIn c WHERE c.checkinDate BETWEEN :startDate AND :endDate GROUP BY c.checkinDate ORDER BY c.checkinDate")
+    List<Object[]> countByCheckinDateBetween(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+
     long countByUserIdAndStatus(Long userId, CheckInStatus status);
 
     long countByUserIdAndIsLate(Long userId, boolean isLate);
 
     // 🚀 관리자 대시보드용: 특정 날짜의 총 체크인 수 카운트
-    long countByCheckinDate(LocalDate checkinDate);
 
     List<CheckIn> findByUserIdOrderByCreatedAtDesc(Long userId);
 
@@ -62,6 +69,10 @@ public interface CheckInRepository extends JpaRepository<CheckIn, Long> {
 
     // 🚀 관리자(Admin) 페이징 조회용 메서드 추가
     Page<CheckIn> findByAction_Kind(ActionKind kind, Pageable pageable);
+
+    Page<CheckIn> findAllByUserIdOrderByCreatedAtDesc(Long userId, Pageable pageable);
+
+    Page<CheckIn> findAllByAction_Goal_Workspace_IdOrderByCreatedAtDesc(Long workspaceId, Pageable pageable);
 
     @Query("""
             SELECT COUNT(DISTINCT c.checkinDate)

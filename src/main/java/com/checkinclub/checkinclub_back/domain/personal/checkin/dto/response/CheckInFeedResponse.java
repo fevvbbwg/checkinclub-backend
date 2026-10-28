@@ -25,6 +25,7 @@ public class CheckInFeedResponse {
     private Long taskId;
     private Long actionId;
     private Long goalId;
+    private Long crewId;
 
     private String goalTitle;
     private String actionTitle;
@@ -75,6 +76,10 @@ public class CheckInFeedResponse {
                                 ? checkIn.getAction().getGoal().getId()
                                 : null
                 )
+                .crewId(checkIn.getAction() != null && checkIn.getAction().getGoal() != null
+                        && checkIn.getAction().getGoal().getWorkspace() != null
+                        ? checkIn.getAction().getGoal().getWorkspace().getId()
+                        : null)
                 .goalTitle(
                         checkIn.getAction() != null && checkIn.getAction().getGoal() != null
                                 ? checkIn.getAction().getGoal().getTitle()

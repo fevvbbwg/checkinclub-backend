@@ -15,6 +15,10 @@ import java.util.List;
 @Repository
 public interface GoalRepository  extends JpaRepository<Goal, Long> {
 
+    long countByStatus(GoalStatus status);
+
+    long countByStatusNot(GoalStatus status);
+
 
     List<Goal> findByUserIdAndStatus(Long userId, GoalStatus status);
     List<Goal> findByUserId(Long userId);

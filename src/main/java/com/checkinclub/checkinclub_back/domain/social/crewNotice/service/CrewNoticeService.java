@@ -92,6 +92,15 @@ public class CrewNoticeService {
                 .collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
+    public List<CrewNoticeResponse> getNoticesForAdmin(Long crewId) {
+        getCrew(crewId);
+        return crewNoticeRepository.findByCrewIdOrderByIsPinnedDescCreatedAtDesc(crewId)
+                .stream()
+                .map(CrewNoticeResponse::from)
+                .collect(Collectors.toList());
+    }
+
     private void validateLeader(Long crewId, Long userId) {
         CrewMember member = crewMemberRepository.findByWorkspaceIdAndUserId(crewId, userId)
                 .orElseThrow(() -> new RuntimeException("크루 멤버만 공지사항을 관리할 수 있습니다."));

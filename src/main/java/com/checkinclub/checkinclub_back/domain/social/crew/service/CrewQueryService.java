@@ -133,6 +133,14 @@ public class CrewQueryService {
                 .description(crew.getDescription())
                 .status(crew.getStatus().name())
                 .coverImageUrl(crew.getCoverImageUrl())
+                .crewType(crew.getCrewType() != null ? crew.getCrewType().name() : null)
+                .trackTheme(crew.getTrackTheme())
+                .isPublic(crew.getIsPublic())
+                .maxMembers(crew.getMaxMembers())
+                .currentMembersCount(crew.getCurrentMembersCount())
+                .startDate(crew.getStartDate())
+                .endDate(crew.getEndDate())
+                .createdAt(crew.getCreatedAt())
                 .members(members)
                 .build();
     }

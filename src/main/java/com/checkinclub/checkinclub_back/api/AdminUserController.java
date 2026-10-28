@@ -3,6 +3,8 @@ package com.checkinclub.checkinclub_back.api;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.AdminUserResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.service.UserService;
 import com.checkinclub.checkinclub_back.domain.adminconsole.service.AdminActionAuditService;
+import com.checkinclub.checkinclub_back.domain.social.crew.dto.response.CrewMyListResponse;
+import com.checkinclub.checkinclub_back.domain.social.crew.service.CrewQueryService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -23,6 +25,7 @@ public class AdminUserController {
 
     private final UserService userService;
     private final AdminActionAuditService audit;
+    private final CrewQueryService crewQueryService;
 
 
     @PostMapping
@@ -51,6 +54,13 @@ public class AdminUserController {
     public ResponseEntity<ApiResponse<AdminUserResponse>> getUserDetailForAdmin(@PathVariable Long userId) {
         AdminUserResponse response = userService.getAdminUserDetail(userId);
         return ResponseEntity.ok(ApiResponse.success(response, "회원 상세 정보 조회 성공"));
+    }
+
+    @Operation(summary = "회원의 크루 참여 이력 조회")
+    @GetMapping("/{userId}/crews")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<java.util.List<CrewMyListResponse>>> getUserCrews(@PathVariable Long userId) {
+        return ResponseEntity.ok(ApiResponse.success(crewQueryService.getMyCrews(userId, null), "회원 크루 이력 조회 성공"));
     }
 
 

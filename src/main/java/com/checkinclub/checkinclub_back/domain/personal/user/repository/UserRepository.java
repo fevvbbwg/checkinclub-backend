@@ -17,6 +17,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByUsername(String username);
     boolean existsByEmail(String email);
     List<User> findAllByStatusAndPushTokenIsNotNull(String status);
+    long countByStatusAndPushTokenIsNotNull(String status);
+    List<User> findAllByStatusAndPushTokenStartingWith(String status, String tokenPrefix);
+    long countByStatusAndPushTokenStartingWith(String status, String tokenPrefix);
+
+    long countByRoleNot(String role);
 
     // AI 개입 대상 조회 쿼리
     List<User> findByConsecutiveFailuresGreaterThanEqual(int failures);

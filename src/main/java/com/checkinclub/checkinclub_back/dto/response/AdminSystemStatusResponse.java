@@ -11,6 +11,7 @@ public class AdminSystemStatusResponse {
     private Double cpuUsage;      // CPU 사용률 (%), 측정 불가 시 null
     private Double memoryUsage;   // 메모리 사용률 (%), 측정 불가 시 null
     private String uptime;        // 서버 가동 시간
+    private String databaseStatus; // UP, DOWN, or UNKNOWN
     private List<TaskStatus> tasks; // 자동화 스케줄러 작업 상태 목록
 
     @Getter

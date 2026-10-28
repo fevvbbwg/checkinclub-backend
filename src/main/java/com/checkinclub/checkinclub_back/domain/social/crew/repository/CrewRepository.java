@@ -14,12 +14,11 @@ public interface CrewRepository extends JpaRepository<Crew, Long> {
 
     List<Crew> findByStatus(CrewStatus status);
 
+    long countByStatus(CrewStatus status);
+
     List<Crew> findAllByOrderByCreatedAtDesc();
 
     List<Crew> findByTrackThemeOrderByCreatedAtDesc(String trackTheme);
-
-    // 🚀 관리자 대시보드용: 상태별 크루 수 카운트
-    long countByStatus(CrewStatus status);
 
     // 🚀 관리자(Admin) 크루 검색 및 페이징 조회용 메서드 추가
     Page<Crew> findByNameContaining(String name, Pageable pageable);

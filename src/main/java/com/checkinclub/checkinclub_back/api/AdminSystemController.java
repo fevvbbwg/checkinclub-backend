@@ -1,7 +1,10 @@
 package com.checkinclub.checkinclub_back.api;
 
 import com.checkinclub.checkinclub_back.dto.response.AdminSystemStatusResponse;
+import com.checkinclub.checkinclub_back.domain.adminconsole.service.AdminConsoleRecordService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -10,10 +13,19 @@ import org.springframework.web.bind.annotation.RestController;
 import java.lang.management.ManagementFactory;
 import java.time.Duration;
 import java.util.Locale;
+import javax.sql.DataSource;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.RequestParam;
+import java.sql.SQLException;
+import java.util.List;
+import com.checkinclub.checkinclub_back.domain.adminconsole.entity.AdminConsoleRecord;
 
 @RestController
 @RequestMapping("/api/admin/system")
+@RequiredArgsConstructor
 public class AdminSystemController {
+    private final DataSource dataSource;
+    private final AdminConsoleRecordService records;
 
     @GetMapping("/status")
     public ResponseEntity<ApiResponse<AdminSystemStatusResponse>> getSystemStatus() {
@@ -26,14 +38,28 @@ public class AdminSystemController {
                 ? nullablePercent((double) (runtime.totalMemory() - runtime.freeMemory()) / runtime.maxMemory() * 100)
                 : null;
         String uptime = formatUptime(ManagementFactory.getRuntimeMXBean().getUptime());
+        String databaseStatus;
+        try (var connection = dataSource.getConnection()) {
+            databaseStatus = connection.isValid(2) ? "UP" : "DOWN";
+        } catch (SQLException exception) {
+            databaseStatus = "DOWN";
+        }
 
         AdminSystemStatusResponse response = AdminSystemStatusResponse.builder()
                 .cpuUsage(cpuUsage)
                 .memoryUsage(memoryUsage)
                 .uptime(uptime)
+                .databaseStatus(databaseStatus)
                 .tasks(null)
                 .build();
         return ResponseEntity.ok(ApiResponse.success(response, "시스템 상태 조회 성공"));
+    }
+
+    @GetMapping("/errors")
+    public ResponseEntity<ApiResponse<List<AdminConsoleRecord>>> getRecentErrors(@RequestParam(defaultValue = "30") int limit) {
+        int boundedLimit = Math.max(1, Math.min(limit, 100));
+        var page = records.list("SYSTEM_ERROR", null, null, PageRequest.of(0, boundedLimit, Sort.by(Sort.Direction.DESC, "createdAt")));
+        return ResponseEntity.ok(ApiResponse.success(page.getContent(), "기록된 시스템 오류 조회 성공"));
     }
 
     private static Double nullablePercent(double value) {

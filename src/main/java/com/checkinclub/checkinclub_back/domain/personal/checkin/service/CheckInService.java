@@ -378,6 +378,68 @@ public class CheckInService {
         });
     }
 
+    @Transactional(readOnly = true)
+    public Page<CheckInFeedResponse> getAdminUserCheckIns(Long userId, Pageable pageable) {
+        Page<CheckIn> checkIns = checkInRepository.findAllByUserIdOrderByCreatedAtDesc(userId, pageable);
+        List<Long> checkInIds = checkIns.getContent().stream().map(CheckIn::getId).toList();
+        Map<Long, Map<String, Integer>> reactionCountsMap =
+                (checkInIds.isEmpty() ? List.<Object[]>of() : checkInReactionRepository.countByCheckInIdsGroupByEmoji(checkInIds)).stream()
+                        .collect(Collectors.groupingBy(
+                                row -> (Long) row[0],
+                                Collectors.toMap(row -> (String) row[1], row -> ((Long) row[2]).intValue())
+                        ));
+        Map<Long, Integer> commentCountsMap =
+                (checkInIds.isEmpty() ? List.<Object[]>of() : checkInCommentRepository.countByCheckInIds(checkInIds)).stream()
+                        .collect(Collectors.toMap(row -> (Long) row[0], row -> ((Long) row[1]).intValue()));
+
+        return checkIns.map(checkIn -> {
+            CheckInFeedResponse response = CheckInFeedResponse.from(checkIn);
+            Map<String, Integer> reactions = reactionCountsMap.getOrDefault(checkIn.getId(), Map.of());
+            response.setReactionCounts(reactions);
+            response.setLikeCount(reactions.getOrDefault(LIKE_EMOJI, 0));
+            response.setCommentCount(commentCountsMap.getOrDefault(checkIn.getId(), 0));
+            return response;
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public Page<CheckInFeedResponse> getAdminCrewCheckIns(Long crewId, Pageable pageable) {
+        Page<CheckIn> checkIns = checkInRepository.findAllByAction_Goal_Workspace_IdOrderByCreatedAtDesc(crewId, pageable);
+        List<Long> checkInIds = checkIns.getContent().stream().map(CheckIn::getId).toList();
+        Map<Long, Map<String, Integer>> reactionCountsMap =
+                (checkInIds.isEmpty() ? List.<Object[]>of() : checkInReactionRepository.countByCheckInIdsGroupByEmoji(checkInIds)).stream()
+                        .collect(Collectors.groupingBy(row -> (Long) row[0], Collectors.toMap(row -> (String) row[1], row -> ((Long) row[2]).intValue())));
+        Map<Long, Integer> commentCountsMap =
+                (checkInIds.isEmpty() ? List.<Object[]>of() : checkInCommentRepository.countByCheckInIds(checkInIds)).stream()
+                        .collect(Collectors.toMap(row -> (Long) row[0], row -> ((Long) row[1]).intValue()));
+        return checkIns.map(checkIn -> {
+            CheckInFeedResponse response = CheckInFeedResponse.from(checkIn);
+            Map<String, Integer> reactions = reactionCountsMap.getOrDefault(checkIn.getId(), Map.of());
+            response.setReactionCounts(reactions);
+            response.setLikeCount(reactions.getOrDefault(LIKE_EMOJI, 0));
+            response.setCommentCount(commentCountsMap.getOrDefault(checkIn.getId(), 0));
+            return response;
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public CheckInFeedResponse getAdminCheckInDetail(Long checkInId) {
+        CheckIn checkIn = checkInRepository.findById(checkInId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "체크인을 찾을 수 없습니다."));
+        List<Long> checkInIds = List.of(checkInId);
+        Map<String, Integer> reactions = checkInReactionRepository.countByCheckInIdsGroupByEmoji(checkInIds).stream()
+                .collect(Collectors.toMap(row -> (String) row[1], row -> ((Long) row[2]).intValue()));
+        int commentCount = checkInCommentRepository.countByCheckInIds(checkInIds).stream()
+                .filter(row -> ((Long) row[0]).equals(checkInId))
+                .mapToInt(row -> ((Long) row[1]).intValue())
+                .findFirst().orElse(0);
+        CheckInFeedResponse response = CheckInFeedResponse.from(checkIn);
+        response.setReactionCounts(reactions);
+        response.setLikeCount(reactions.getOrDefault(LIKE_EMOJI, 0));
+        response.setCommentCount(commentCount);
+        return response;
+    }
+
     public void deleteCheckInByAdmin(Long checkInId) {
         CheckIn checkIn = checkInRepository.findById(checkInId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "존재하지 않는 체크인입니다."));
