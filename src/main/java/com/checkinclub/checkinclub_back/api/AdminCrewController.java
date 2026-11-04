@@ -35,7 +35,7 @@ public class AdminCrewController {
 
     @Operation(summary = "전체 크루 목록 조회 (관리자용 페이징/검색)")
     @GetMapping
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ADMIN_READ_ONLY')")
     public ResponseEntity<ApiResponse<Page<CrewSummaryResponse>>> getAllCrewsForAdmin(
             @RequestParam(required = false) String search,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
@@ -45,19 +45,19 @@ public class AdminCrewController {
     }
 
     @GetMapping("/{crewId}/details")
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ADMIN_READ_ONLY')")
     public ResponseEntity<ApiResponse<CrewDetailResponse>> getCrewDetails(@PathVariable Long crewId) {
         return ResponseEntity.ok(ApiResponse.success(crewQueryService.getCrewDetailResponse(crewId, SecurityUtil.getCurrentUserId()), "크루 상세 조회 성공"));
     }
 
     @GetMapping("/{crewId}/members")
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ADMIN_READ_ONLY')")
     public ResponseEntity<ApiResponse<List<CrewMemberResponse>>> getCrewMembers(@PathVariable Long crewId) {
         return ResponseEntity.ok(ApiResponse.success(crewQueryService.getCrewMembers(crewId), "크루 회원 조회 성공"));
     }
 
     @GetMapping("/{crewId}/notices")
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ADMIN_READ_ONLY')")
     public ResponseEntity<ApiResponse<List<CrewNoticeResponse>>> getCrewNotices(@PathVariable Long crewId) {
         return ResponseEntity.ok(ApiResponse.success(crewNoticeService.getNoticesForAdmin(crewId), "크루 공지 조회 성공"));
     }

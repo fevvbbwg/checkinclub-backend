@@ -90,6 +90,42 @@ class UserServiceAdminMutationTest {
         verify(users, never()).delete(any(User.class));
     }
 
+    @Test void protectsReadOnlyAdminAccountFromMemberDeletion() {
+        User admin = member("ROLE_ADMIN_READ_ONLY");
+        when(users.findById(45L)).thenReturn(Optional.of(admin));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> service.deleteUserByAdmin(45L));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+        verify(users, never()).delete(any(User.class));
+    }
+
+    @Test void preventsSuspendingReadOnlyAdminAccountAsAMember() {
+        User admin = member("ROLE_ADMIN_READ_ONLY");
+        when(users.findById(45L)).thenReturn(Optional.of(admin));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.updateAdminUserStatus(45L, "SUSPENDED", "policy violation"));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatusCode());
+        assertEquals("ACTIVE", admin.getStatus());
+    }
+
+    @Test void changesAdminRoleAndRequiresAnotherFullAdminToRemain() {
+        User admin = member("ROLE_ADMIN");
+        when(users.findById(45L)).thenReturn(Optional.of(admin));
+        when(users.countByRole("ROLE_ADMIN")).thenReturn(2L);
+        var updated = service.updateAdminRole(45L, "ROLE_ADMIN_READ_ONLY", "least privilege");
+        assertEquals("ROLE_ADMIN_READ_ONLY", updated.getRole());
+        assertEquals("ROLE_ADMIN_READ_ONLY", admin.getRole());
+    }
+
+    @Test void refusesDemotingTheLastFullAdmin() {
+        User admin = member("ROLE_ADMIN");
+        when(users.findById(45L)).thenReturn(Optional.of(admin));
+        when(users.countByRole("ROLE_ADMIN")).thenReturn(1L);
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.updateAdminRole(45L, "ROLE_ADMIN_READ_ONLY", "least privilege"));
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        assertEquals("ROLE_ADMIN", admin.getRole());
+    }
+
     @Test void reportsConflictWhenMemberIsReferencedByOtherData() {
         User member = member("ROLE_USER");
         when(users.findById(45L)).thenReturn(Optional.of(member));

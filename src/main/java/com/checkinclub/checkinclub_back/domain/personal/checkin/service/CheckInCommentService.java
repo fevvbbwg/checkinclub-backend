@@ -86,4 +86,10 @@ public class CheckInCommentService {
 
         checkInCommentRepository.delete(comment);
     }
+
+    public void deleteCommentByAdmin(Long commentId) {
+        CheckInComment comment = checkInCommentRepository.findById(commentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.CHECKIN_NOT_FOUND, "댓글을 찾을 수 없습니다."));
+        checkInCommentRepository.delete(comment);
+    }
 }

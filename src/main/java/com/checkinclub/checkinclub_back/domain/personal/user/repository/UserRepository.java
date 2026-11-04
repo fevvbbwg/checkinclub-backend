@@ -22,6 +22,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     long countByStatusAndPushTokenStartingWith(String status, String tokenPrefix);
 
     long countByRoleNot(String role);
+    long countByRole(String role);
 
     // AI 개입 대상 조회 쿼리
     List<User> findByConsecutiveFailuresGreaterThanEqual(int failures);

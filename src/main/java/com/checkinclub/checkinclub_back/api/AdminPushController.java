@@ -10,6 +10,7 @@ import com.checkinclub.checkinclub_back.domain.social.CrewMember.repository.Crew
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import java.util.Map;
@@ -33,6 +34,7 @@ public class AdminPushController {
     }
 
     @PostMapping("/send")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @Transactional
     public ResponseEntity<ApiResponse<Map<String, Integer>>> send(@RequestBody PushInput input) {
         if (input.title() == null || input.title().isBlank() || input.title().length() > 100 || input.body() == null || input.body().isBlank() || input.body().length() > 500) {

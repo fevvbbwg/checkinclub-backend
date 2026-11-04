@@ -31,15 +31,26 @@ public class AdminUserController {
     @PostMapping
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<ApiResponse<AdminUserResponse>> createAdmin(@RequestBody CreateAdminInput input) {
-        AdminUserResponse user = userService.createAdminUser(input.username(), input.email(), input.nickname(), input.password());
-        audit.record("관리자 계정 생성", "USER", user.getId());
+        AdminUserResponse user = userService.createAdminUser(input.username(), input.email(), input.nickname(), input.password(), input.role());
+        audit.record("관리자 계정 생성", "USER", user.getId(), user.getRole());
         return ResponseEntity.ok(ApiResponse.success(user, "관리자 계정 생성 성공"));
     }
 
-    public record CreateAdminInput(String username, String email, String nickname, String password) {}
+    public record CreateAdminInput(String username, String email, String nickname, String password, String role) {}
+
+    @PatchMapping("/{userId}/role")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<AdminUserResponse>> updateAdminRole(@PathVariable Long userId, @RequestBody RoleInput input) {
+        if (input == null) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "역할과 변경 사유를 입력하세요.");
+        var updated = userService.updateAdminRole(userId, input.role(), input.reason());
+        audit.record("관리자 역할 변경", "USER", userId, updated.getRole() + " · " + input.reason());
+        return ResponseEntity.ok(ApiResponse.success(updated, "관리자 역할 변경 성공"));
+    }
+
+    public record RoleInput(String role, String reason) {}
     @Operation(summary = "전체 회원 목록 조회 (관리자용 페이징)")
     @GetMapping
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ADMIN_READ_ONLY')")
     public ResponseEntity<ApiResponse<Page<AdminUserResponse>>> getAllUsersForAdmin(
             @RequestParam(required = false) String search,
             @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
@@ -50,7 +61,7 @@ public class AdminUserController {
 
     @Operation(summary = "특정 회원 상세 정보 조회")
     @GetMapping("/{userId}")
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ADMIN_READ_ONLY')")
     public ResponseEntity<ApiResponse<AdminUserResponse>> getUserDetailForAdmin(@PathVariable Long userId) {
         AdminUserResponse response = userService.getAdminUserDetail(userId);
         return ResponseEntity.ok(ApiResponse.success(response, "회원 상세 정보 조회 성공"));
@@ -58,7 +69,7 @@ public class AdminUserController {
 
     @Operation(summary = "회원의 크루 참여 이력 조회")
     @GetMapping("/{userId}/crews")
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ADMIN_READ_ONLY')")
     public ResponseEntity<ApiResponse<java.util.List<CrewMyListResponse>>> getUserCrews(@PathVariable Long userId) {
         return ResponseEntity.ok(ApiResponse.success(crewQueryService.getMyCrews(userId, null), "회원 크루 이력 조회 성공"));
     }
@@ -67,12 +78,13 @@ public class AdminUserController {
     @PatchMapping("/{userId}/status")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<ApiResponse<AdminUserResponse>> updateUserStatus(@PathVariable Long userId, @RequestBody StatusInput input) {
-        var updated = userService.updateAdminUserStatus(userId, input.status());
-        audit.record("회원 상태 변경", "USER", userId);
+        if (input == null || input.reason() == null || input.reason().isBlank()) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "회원 상태 변경 사유를 입력하세요.");
+        var updated = userService.updateAdminUserStatus(userId, input.status(), input.reason());
+        audit.record("회원 상태 변경", "USER", userId, input.reason());
         return ResponseEntity.ok(ApiResponse.success(updated, "회원 상태 변경 성공"));
     }
 
-    public record StatusInput(String status) {}
+    public record StatusInput(String status, String reason) {}
 
     @PostMapping("/{userId}/rewards")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
@@ -86,9 +98,12 @@ public class AdminUserController {
     @Operation(summary = "회원 강제 탈퇴 / 상태 변경")
     @DeleteMapping("/{userId}")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
-    public ResponseEntity<ApiResponse<Void>> deleteUserByAdmin(@PathVariable Long userId) {
+    public ResponseEntity<ApiResponse<Void>> deleteUserByAdmin(@PathVariable Long userId, @RequestBody ActionReason input) {
+        if (input == null || input.reason() == null || input.reason().isBlank()) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "회원 삭제 사유를 입력하세요.");
         userService.deleteUserByAdmin(userId);
-        audit.record("회원 삭제", "USER", userId);
+        audit.record("회원 삭제", "USER", userId, input.reason());
         return ResponseEntity.ok(ApiResponse.success(null, "회원이 성공적으로 처리/삭제되었습니다."));
     }
+
+    public record ActionReason(String reason) {}
 }

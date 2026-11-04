@@ -16,10 +16,16 @@ public class AdminActionAuditService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void record(String action, String targetType, Long targetId) {
+        record(action, targetType, targetId, null);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void record(String action, String targetType, Long targetId, String reason) {
         AdminConsoleRecord audit = new AdminConsoleRecord();
         audit.setRecordType("ADMIN_AUDIT");
         audit.setTitle(action + " · " + targetType + (targetId == null ? "" : " #" + targetId));
-        audit.setContent(targetId == null ? action : targetType + " ID " + targetId);
+        String target = targetId == null ? action : targetType + " ID " + targetId;
+        audit.setContent(reason == null || reason.isBlank() ? target : target + " · 사유: " + reason.trim());
         audit.setStatus("RECORDED");
         audit.setPriority("NORMAL");
         audit.setRelatedId(targetId);

@@ -52,16 +52,19 @@ public class AdminConsoleRecordController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<ApiResponse<AdminConsoleRecord>> create(@RequestBody RecordInput input) {
         return ResponseEntity.ok(ApiResponse.success(service.create(input), "관리자 데이터 저장 성공"));
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<ApiResponse<AdminConsoleRecord>> update(@PathVariable Long id, @RequestBody RecordInput input) {
         return ResponseEntity.ok(ApiResponse.success(service.update(id, input), "관리자 데이터 변경 성공"));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<ApiResponse<AdminConsoleRecord>> archive(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(service.archive(id), "관리자 데이터를 보관 처리했습니다."));
     }
@@ -69,7 +72,8 @@ public class AdminConsoleRecordController {
     @DeleteMapping("/{id}/fulfill-deletion")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     @Transactional
-    public ResponseEntity<ApiResponse<AdminConsoleRecord>> fulfillDeletionRequest(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<AdminConsoleRecord>> fulfillDeletionRequest(@PathVariable Long id, @RequestBody ActionReason input) {
+        if (input == null || input.reason() == null || input.reason().isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "탈퇴 처리 사유를 입력하세요.");
         AdminConsoleRecord request = records.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "탈퇴 요청을 찾을 수 없습니다."));
         if (!"USER_DATA_REQUEST".equals(request.getRecordType()) || request.getTitle() == null || !request.getTitle().startsWith("DELETE 요청 ·")) {
@@ -82,7 +86,7 @@ public class AdminConsoleRecordController {
 
         users.deleteUserByAdmin(request.getRelatedId());
         request.setStatus("COMPLETED");
-        String completedNote = "관리자가 회원의 탈퇴 요청에 따라 계정 삭제를 실행했습니다.";
+        String completedNote = "관리자가 회원의 탈퇴 요청에 따라 계정 삭제를 실행했습니다. 사유: " + input.reason().trim();
         request.setContent(request.getContent() == null || request.getContent().isBlank()
                 ? completedNote
                 : request.getContent() + "\n" + completedNote);
@@ -90,7 +94,7 @@ public class AdminConsoleRecordController {
         AdminConsoleRecord audit = new AdminConsoleRecord();
         audit.setRecordType("ADMIN_AUDIT");
         audit.setTitle("회원 탈퇴 요청 처리 · USER #" + request.getRelatedId());
-        audit.setContent("회원 요청에 따라 계정을 삭제했습니다.");
+        audit.setContent("회원 요청에 따라 계정을 삭제했습니다. 사유: " + input.reason().trim());
         audit.setStatus("RECORDED"); audit.setPriority("NORMAL"); audit.setRelatedId(request.getRelatedId());
         var authentication = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         audit.setActorName(authentication == null ? "unknown" : authentication.getName());
@@ -99,4 +103,6 @@ public class AdminConsoleRecordController {
         realtime.publishAfterCommit("USER_ACTIVITY", null);
         return ResponseEntity.ok(ApiResponse.success(request, "탈퇴 요청과 회원 계정을 처리했습니다."));
     }
+
+    public record ActionReason(String reason) {}
 }

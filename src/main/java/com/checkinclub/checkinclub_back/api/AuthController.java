@@ -56,7 +56,7 @@ public class AuthController {
         if (!"ACTIVE".equalsIgnoreCase(user.getStatus())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "비활성화된 계정은 로그인할 수 없습니다.");
         }
-        if (!"ROLE_ADMIN".equals(user.getRole())) {
+        if (!java.util.Set.of("ROLE_ADMIN", "ROLE_ADMIN_READ_ONLY").contains(user.getRole())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "관리자 권한이 있는 계정으로 로그인해 주세요.");
         }
 
@@ -66,7 +66,7 @@ public class AuthController {
                 user.getId(),
                 user.getRole()
         );
-        if ("ROLE_ADMIN".equals(user.getRole())) {
+        if (java.util.Set.of("ROLE_ADMIN", "ROLE_ADMIN_READ_ONLY").contains(user.getRole())) {
             AdminConsoleRecord session = new AdminConsoleRecord();
             session.setRecordType("ADMIN_SESSION");
             session.setTitle("관리자 로그인");

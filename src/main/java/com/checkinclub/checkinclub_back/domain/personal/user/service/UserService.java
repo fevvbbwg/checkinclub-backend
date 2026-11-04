@@ -187,7 +187,7 @@ public class UserService {
     public void deleteUserByAdmin(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "존재하지 않는 사용자입니다."));
-        if ("ROLE_ADMIN".equals(user.getRole())) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "관리자 계정은 회원 삭제 화면에서 삭제할 수 없습니다.");
+        if (List.of("ROLE_ADMIN", "ROLE_ADMIN_READ_ONLY").contains(user.getRole())) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "관리자 계정은 회원 삭제 화면에서 삭제할 수 없습니다.");
         userRepository.delete(user);
         try {
             userRepository.flush();
@@ -199,10 +199,16 @@ public class UserService {
 
     @Transactional
     public AdminUserResponse createAdminUser(String username, String email, String nickname, String password) {
+        return createAdminUser(username, email, nickname, password, "ROLE_ADMIN");
+    }
+
+    @Transactional
+    public AdminUserResponse createAdminUser(String username, String email, String nickname, String password, String role) {
+        String normalizedRole = role == null ? "ROLE_ADMIN" : role.trim().toUpperCase();
+        if (!List.of("ROLE_ADMIN", "ROLE_ADMIN_READ_ONLY").contains(normalizedRole)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "지원하지 않는 관리자 역할입니다.");
         if (username == null || username.isBlank() || email == null || email.isBlank() || nickname == null || nickname.isBlank() || password == null || password.length() < 10) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "아이디, 이메일, 이름과 10자 이상 비밀번호를 입력하세요.");
         if (userRepository.existsByUsername(username.trim()) || userRepository.existsByEmail(email.trim())) throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 등록된 아이디 또는 이메일입니다.");
-        User saved = userRepository.save(User.builder().username(username.trim()).email(email.trim()).nickname(nickname.trim()).passwordHash(passwordEncoder.encode(password)).role("ROLE_ADMIN").status("ACTIVE").build());
-        AdminConsoleRecord audit = new AdminConsoleRecord(); audit.setRecordType("ADMIN_AUDIT"); audit.setTitle("관리자 계정 생성 · " + saved.getUsername()); audit.setContent(saved.getEmail()); audit.setStatus("RECORDED"); audit.setActorName(currentAdminName()); audit.setRelatedId(saved.getId()); adminRecordRepository.save(audit);
+        User saved = userRepository.save(User.builder().username(username.trim()).email(email.trim()).nickname(nickname.trim()).passwordHash(passwordEncoder.encode(password)).role(normalizedRole).status("ACTIVE").build());
         return AdminUserResponse.from(saved);
     }
 
@@ -221,20 +227,27 @@ public class UserService {
         return AdminUserResponse.from(user);
     }
     @Transactional
-    public AdminUserResponse updateAdminUserStatus(Long userId, String status) {
+    public AdminUserResponse updateAdminUserStatus(Long userId, String status, String reason) {
         User user = userRepository.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "존재하지 않는 사용자입니다."));
         String normalized = status == null ? "" : status.trim().toUpperCase();
         if (!List.of("ACTIVE", "SUSPENDED").contains(normalized)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "지원하지 않는 상태입니다.");
-        if ("ROLE_ADMIN".equals(user.getRole()) && "SUSPENDED".equals(normalized)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "관리자 계정은 이 화면에서 정지할 수 없습니다.");
+        if (reason == null || reason.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "회원 상태 변경 사유를 입력하세요.");
+        if (List.of("ROLE_ADMIN", "ROLE_ADMIN_READ_ONLY").contains(user.getRole()) && "SUSPENDED".equals(normalized)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "관리자 계정은 이 화면에서 정지할 수 없습니다.");
         user.setStatus(normalized);
-        AdminConsoleRecord audit = new AdminConsoleRecord();
-        audit.setRecordType("ADMIN_AUDIT");
-        audit.setTitle("회원 상태 변경 · " + user.getUsername());
-        audit.setContent("상태를 " + normalized + "(으)로 변경했습니다.");
-        audit.setStatus("RECORDED");
-        audit.setActorName(currentAdminName());
-        audit.setRelatedId(userId);
-        adminRecordRepository.save(audit);
+        return AdminUserResponse.from(user);
+    }
+
+    @Transactional
+    public AdminUserResponse updateAdminRole(Long userId, String role, String reason) {
+        User user = userRepository.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "관리자 계정을 찾을 수 없습니다."));
+        String normalizedRole = role == null ? "" : role.trim().toUpperCase();
+        if (!List.of("ROLE_ADMIN", "ROLE_ADMIN_READ_ONLY").contains(user.getRole())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "관리자 계정의 역할만 변경할 수 있습니다.");
+        if (!List.of("ROLE_ADMIN", "ROLE_ADMIN_READ_ONLY").contains(normalizedRole)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "지원하지 않는 관리자 역할입니다.");
+        if (reason == null || reason.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "관리자 역할 변경 사유를 입력하세요.");
+        var authentication = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getName().equals(user.getUsername())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "현재 로그인한 관리자 자신의 역할은 변경할 수 없습니다.");
+        if ("ROLE_ADMIN".equals(user.getRole()) && "ROLE_ADMIN_READ_ONLY".equals(normalizedRole) && userRepository.countByRole("ROLE_ADMIN") <= 1) throw new ResponseStatusException(HttpStatus.CONFLICT, "운영 관리자 계정이 최소 한 개는 유지되어야 합니다.");
+        user.setRole(normalizedRole);
         return AdminUserResponse.from(user);
     }
 

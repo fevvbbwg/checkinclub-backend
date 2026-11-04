@@ -83,7 +83,7 @@ class AdminConsoleRecordControllerTest {
         request.setRelatedId(81L);
         when(records.findById(25L)).thenReturn(Optional.of(request));
 
-        var response = controller.fulfillDeletionRequest(25L);
+        var response = controller.fulfillDeletionRequest(25L, new AdminConsoleRecordController.ActionReason("요청 확인 완료"));
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals("COMPLETED", request.getStatus());
@@ -100,7 +100,7 @@ class AdminConsoleRecordControllerTest {
         when(records.findById(26L)).thenReturn(Optional.of(request));
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
-                () -> controller.fulfillDeletionRequest(26L));
+                () -> controller.fulfillDeletionRequest(26L, new AdminConsoleRecordController.ActionReason("요청 확인 완료")));
 
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
         verify(users, never()).deleteUserByAdmin(any());
@@ -118,7 +118,7 @@ class AdminConsoleRecordControllerTest {
         org.mockito.Mockito.doThrow(new ResponseStatusException(HttpStatus.CONFLICT, "참조 중인 데이터가 있습니다."))
                 .when(users).deleteUserByAdmin(82L);
 
-        assertThrows(ResponseStatusException.class, () -> controller.fulfillDeletionRequest(27L));
+        assertThrows(ResponseStatusException.class, () -> controller.fulfillDeletionRequest(27L, new AdminConsoleRecordController.ActionReason("요청 확인 완료")));
 
         assertEquals("OPEN", request.getStatus());
     }

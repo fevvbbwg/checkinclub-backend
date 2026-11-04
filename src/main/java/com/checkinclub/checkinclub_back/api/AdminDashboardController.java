@@ -22,7 +22,7 @@ public class AdminDashboardController {
 
     @Operation(summary = "관리자 대시보드 요약 통계 조회")
     @GetMapping("/summary")
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ADMIN_READ_ONLY')")
     public ResponseEntity<ApiResponse<AdminDashboardResponse>> getDashboardSummary() {
         AdminDashboardResponse summary = adminDashboardService.getDashboardSummary();
         return ResponseEntity.ok(ApiResponse.success(summary, "대시보드 통계 조회 성공"));
