@@ -1,5 +1,6 @@
 package com.checkinclub.checkinclub_back.domain.personal.checkin.service;
 
+import com.checkinclub.checkinclub_back.domain.ai.memory.event.CheckInCompletedEvent;
 import com.checkinclub.checkinclub_back.domain.personal.calendar.service.CalendarScheduleService;
 import com.checkinclub.checkinclub_back.domain.exp.ExpGainResult;
 import com.checkinclub.checkinclub_back.domain.exp.ExpService;
@@ -29,6 +30,7 @@ import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepo
 import com.checkinclub.checkinclub_back.domain.port.CrewDirectory;
 import com.checkinclub.checkinclub_back.domain.test.MinioService;
 import com.checkinclub.checkinclub_back.domain.port.LlmPort;
+import org.springframework.context.ApplicationEventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -64,6 +66,7 @@ public class CheckInService {
     private final NotificationCommandService notificationCommandService;
     private final ExpService expService;
     private final CalendarScheduleService calendarScheduleService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public CheckInResponse doCheckIn(Long taskId, Long userId, CheckInRequest request, MultipartFile image) {
         DailyCheckinTask task = dailyCheckinTaskService.getTask(taskId);
@@ -126,6 +129,7 @@ public class CheckInService {
         boolean paceDown = calendarScheduleService.isHeavyDay(userId, task.getTaskDate());
         long remainingToday = countRemainingToday(user, task, paceDown);
         notifyRemainingToday(user, task, remainingToday);
+        eventPublisher.publishEvent(new CheckInCompletedEvent(userId, task.getId()));
 
         log.info("체크인 완료: {} -> {}일 연속, 현재 차량 레벨: {}", action.getTitle(), action.getCurrentStreak(), user.getVehicleLevel());
 

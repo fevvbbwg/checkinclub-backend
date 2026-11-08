@@ -1,0 +1,97 @@
+package com.checkinclub.checkinclub_back.domain.ai.memory.entity;
+
+import com.checkinclub.checkinclub_back.domain.ai.memory.enums.MemoryKind;
+import com.checkinclub.checkinclub_back.domain.ai.memory.enums.MemorySource;
+import com.checkinclub.checkinclub_back.domain.ai.memory.enums.MemoryStatus;
+import com.checkinclub.checkinclub_back.global.common.BaseEntity;
+import jakarta.persistence.*;
+import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.time.LocalDate;
+import java.util.Map;
+
+/** 사용자에 대해 알아낸 사실 한 줄 */
+@Entity
+@Table(name = "user_memory")
+@Getter
+@Builder
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor
+public class UserMemory extends BaseEntity {
+
+    /** 답변에 쓸 수 있는 최소 신뢰도 */
+    public static final double ACTIVE_THRESHOLD = 0.5;
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "memory_id")
+    private Long id;
+
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
+
+    // 비어 있으면 사용자 전체에 대한 사실
+    @Column(name = "goal_id")
+    private Long goalId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 40)
+    private MemoryKind kind;
+
+    @Column(name = "fact_key", length = 60)
+    private String factKey;
+
+    @Column(nullable = false, length = 300)
+    private String statement;
+
+    @Column(nullable = false)
+    private double confidence;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private MemorySource source;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private Map<String, Object> evidence;
+
+    @Column(name = "last_seen", nullable = false)
+    private LocalDate lastSeen;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private MemoryStatus status;
+
+    @Builder.Default
+    @Column(nullable = false)
+    private boolean pinned = false;
+
+    @Column(name = "superseded_by")
+    private Long supersededBy;
+
+    /** 규칙으로 다시 관측했을 때 내용과 신뢰도를 갱신한다 */
+    public void observe(String statement, double confidence, Map<String, Object> evidence, LocalDate seenOn) {
+        this.statement = statement;
+        this.confidence = confidence;
+        this.evidence = evidence;
+        this.lastSeen = seenOn;
+        this.status = statusFor(confidence);
+    }
+
+    public void weaken() {
+        if (status == MemoryStatus.ACTIVE || status == MemoryStatus.CANDIDATE) {
+            status = MemoryStatus.WEAK;
+        }
+    }
+
+    /** 사용자가 고정했거나 지운 사실은 규칙 집계가 건드리지 않는다 */
+    public boolean isUserControlled() {
+        return pinned || status == MemoryStatus.DISCARDED;
+    }
+
+    public static MemoryStatus statusFor(double confidence) {
+        return confidence >= ACTIVE_THRESHOLD ? MemoryStatus.ACTIVE : MemoryStatus.CANDIDATE;
+    }
+}
