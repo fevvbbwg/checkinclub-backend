@@ -12,6 +12,8 @@ import com.checkinclub.checkinclub_back.domain.personal.raceResult.dto.response.
 import com.checkinclub.checkinclub_back.domain.personal.raceResult.entity.RaceResultReport;
 import com.checkinclub.checkinclub_back.domain.personal.raceResult.repository.RaceResultReportRepository;
 import com.checkinclub.checkinclub_back.domain.port.LlmPort;
+import com.checkinclub.checkinclub_back.global.exception.BusinessException;
+import com.checkinclub.checkinclub_back.global.exception.ErrorCode;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -38,18 +40,41 @@ public class RaceResultService {
     private final LlmPort ollamaAIService;
     private final ObjectMapper objectMapper;
 
-    @Transactional
-    public RaceResultResponse getRaceResult(Long goalId) {
+    /** 저장된 결과만 읽는다. 아직 만들지 않았으면 null */
+    @Transactional(readOnly = true)
+    public RaceResultResponse getRaceResult(Long goalId, Long userId) {
         Goal goal = goalRepository.findById(goalId)
-                .orElseThrow(() -> new RuntimeException("목표를 찾을 수 없어요"));
-
-        if (goal.getDaysRemaining() > 0) {
-            throw new IllegalStateException("아직 진행 중인 레이스입니다. 레이스가 종료된 후 결과를 확인할 수 있어요.");
-        }
+                .orElseThrow(() -> new BusinessException(ErrorCode.GOAL_NOT_FOUND));
+        checkOwner(goal, userId);
 
         return raceResultReportRepository.findByGoalId(goalId)
                 .map(RaceResultResponse::from)
-                .orElseGet(() -> generateAndSave(goal));
+                .orElse(null);
+    }
+
+    /** 목표당 1건만 만든다. 이미 있으면 기존 결과를 돌려준다 */
+    @Transactional
+    public RaceResultResponse createRaceResult(Long goalId, Long userId) {
+        // 동시에 들어온 요청은 앞 요청이 끝날 때까지 기다렸다가 저장된 결과를 읽는다
+        Goal goal = goalRepository.findByIdForUpdate(goalId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.GOAL_NOT_FOUND));
+        checkOwner(goal, userId);
+
+        return raceResultReportRepository.findByGoalId(goalId)
+                .map(RaceResultResponse::from)
+                .orElseGet(() -> {
+                    if (goal.getDaysRemaining() > 0) {
+                        throw new BusinessException(ErrorCode.INVALID_REQUEST,
+                                "아직 진행 중인 레이스입니다. 레이스가 종료된 후 결과를 확인할 수 있어요.");
+                    }
+                    return generateAndSave(goal);
+                });
+    }
+
+    private void checkOwner(Goal goal, Long userId) {
+        if (!goal.getUser().getId().equals(userId)) {
+            throw new BusinessException(ErrorCode.PERMISSION_DENIED);
+        }
     }
 
     private RaceResultResponse generateAndSave(Goal goal) {

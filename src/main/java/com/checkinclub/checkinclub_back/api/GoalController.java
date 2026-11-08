@@ -228,11 +228,25 @@ public class GoalController {
         );
     }
 
+    // 저장된 레이스 결과 조회. 아직 만들지 않았으면 data 가 null
     @GetMapping("/{goalId}/race-result")
     public ResponseEntity<ApiResponse<RaceResultResponse>> getRaceResult(
             @PathVariable Long goalId
     ) {
-        RaceResultResponse response = raceResultService.getRaceResult(goalId);
+        Long userId = SecurityUtil.getCurrentUserId();
+        RaceResultResponse response = raceResultService.getRaceResult(goalId, userId);
+        return ResponseEntity.ok(
+                ApiResponse.success(response, response != null ? "레이스 결과 보고서입니다." : "아직 레이스 결과가 없어요.")
+        );
+    }
+
+    // 레이스 결과 생성. 목표당 1건이며 이미 있으면 기존 결과를 돌려준다
+    @PostMapping("/{goalId}/race-result")
+    public ResponseEntity<ApiResponse<RaceResultResponse>> createRaceResult(
+            @PathVariable Long goalId
+    ) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        RaceResultResponse response = raceResultService.createRaceResult(goalId, userId);
         return ResponseEntity.ok(
                 ApiResponse.success(response, "레이스 결과 보고서입니다.")
         );

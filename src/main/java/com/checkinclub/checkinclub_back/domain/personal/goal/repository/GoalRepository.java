@@ -4,7 +4,9 @@ import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.DailyChec
 import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalType;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -14,6 +16,11 @@ import java.util.List;
 
 @Repository
 public interface GoalRepository  extends JpaRepository<Goal, Long> {
+
+    // 목표당 한 번만 만드는 결과물(레이스 결과 등)을 동시에 만들지 않도록 목표 행을 잠근다
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT g FROM Goal g WHERE g.id = :goalId")
+    java.util.Optional<Goal> findByIdForUpdate(@Param("goalId") Long goalId);
 
     long countByStatus(GoalStatus status);
 
