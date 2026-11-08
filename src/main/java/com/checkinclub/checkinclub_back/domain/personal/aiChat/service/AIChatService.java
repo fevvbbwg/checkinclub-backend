@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 @Service
@@ -103,7 +104,9 @@ public class AIChatService {
         PatternDto pattern = contextService.getPattern(userId);
         List<Goal> goals = contextService.getActiveGoals(userId);
 
-        List<AIChatMessage> recent = messageRepository.findTop10BySessionIdOrderByCreatedAtAsc(sessionId);
+        List<AIChatMessage> recent = new ArrayList<>(
+                messageRepository.findTop10BySessionIdOrderByCreatedAtDescIdDesc(sessionId));
+        Collections.reverse(recent);
         List<String> recentMessages = recent.stream()
                 .map(m -> m.getRole() + ": " + m.getContent())
                 .toList();
