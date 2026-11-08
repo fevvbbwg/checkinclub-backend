@@ -116,7 +116,7 @@ public class AIChatService {
                 .toList();
 
         String prompt = promptService.buildChatPrompt(
-                user, message, context, goals, recentMessages
+                user, message, context, brainFacade.styleOf(userId), goals, recentMessages
         );
 
         String aiRaw = aiService.callAi(prompt);

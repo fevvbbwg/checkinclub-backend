@@ -64,6 +64,10 @@ public class User extends BaseEntity {
     @Builder.Default
     private String vehicleName = "낡은 장난감 카트";
 
+    // 코칭 스타일 WARM / FIRM / DATA. 비어 있으면 WARM
+    @Column(name = "coach_style", length = 20)
+    private String coachStyle;
+
     @Column(name = "total", nullable = false)
     @Builder.Default
     private Long totalDistance = 0L;

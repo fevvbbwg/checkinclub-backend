@@ -18,6 +18,8 @@ public class ContextPlanner {
     static {
         Map<ContextTopic, Usage> chat = new EnumMap<>(ContextTopic.class);
         chat.put(ContextTopic.TODAY_TASKS, Usage.ALWAYS);
+        chat.put(ContextTopic.CONDITION, Usage.ALWAYS);
+        chat.put(ContextTopic.SITUATION, Usage.ALWAYS);
         chat.put(ContextTopic.SURVEY, Usage.RELEVANT);
         chat.put(ContextTopic.STREAK, Usage.RELEVANT);
         chat.put(ContextTopic.CALENDAR, Usage.RELEVANT);
