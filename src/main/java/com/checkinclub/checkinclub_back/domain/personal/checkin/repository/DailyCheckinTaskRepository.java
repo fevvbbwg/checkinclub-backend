@@ -14,6 +14,8 @@ public interface DailyCheckinTaskRepository extends JpaRepository<DailyCheckinTa
 
     boolean existsByActionIdAndUserIdAndTaskDate(Long actionId, Long userId, LocalDate taskDate);
 
+    boolean existsByUserIdAndCompletedAtBetween(Long userId, java.time.LocalDateTime from, java.time.LocalDateTime to);
+
     List<DailyCheckinTask> findAllByActionIdAndUserIdAndTaskDate(Long actionId, Long userId, LocalDate taskDate);
 
     List<DailyCheckinTask> findByUserIdAndTaskDateOrderByCreatedAtAsc(Long userId, LocalDate taskDate);

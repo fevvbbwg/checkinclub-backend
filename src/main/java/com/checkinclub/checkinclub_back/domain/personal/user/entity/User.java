@@ -68,6 +68,14 @@ public class User extends BaseEntity {
     @Column(name = "coach_style", length = 20)
     private String coachStyle;
 
+    // AI 학습 동의. 서비스 이용 동의와 따로 받고, 기본은 동의 안 함
+    @Column(name = "ai_training_consent", nullable = false)
+    @Builder.Default
+    private Boolean aiTrainingConsent = false;
+
+    @Column(name = "ai_training_consented_at")
+    private java.time.LocalDateTime aiTrainingConsentedAt;
+
     @Column(name = "total", nullable = false)
     @Builder.Default
     private Long totalDistance = 0L;

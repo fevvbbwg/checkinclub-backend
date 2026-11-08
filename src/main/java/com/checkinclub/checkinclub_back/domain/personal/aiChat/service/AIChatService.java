@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.checkinclub.checkinclub_back.domain.ai.brain.BrainFacade;
 import com.checkinclub.checkinclub_back.domain.ai.brain.BrainPurpose;
 import com.checkinclub.checkinclub_back.domain.ai.brain.ContextBundle;
+import com.checkinclub.checkinclub_back.domain.ai.eventlog.service.AiEventLogService;
 import com.checkinclub.checkinclub_back.domain.personal.aiChat.dto.AIChatResponse;
 import com.checkinclub.checkinclub_back.domain.personal.aiChat.dto.ChatEvidenceDto;
 import com.checkinclub.checkinclub_back.domain.personal.aiChat.dto.AIChatSessionResponse;
@@ -35,6 +36,7 @@ public class AIChatService {
     private final AIChatMessageRepository messageRepository;
     private final AIChatContextService contextService;
     private final BrainFacade brainFacade;
+    private final AiEventLogService eventLogService;
     private final AIChatPromptService promptService;
     private final AiService aiService;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -119,7 +121,9 @@ public class AIChatService {
                 user, message, context, brainFacade.styleOf(userId), goals, recentMessages
         );
 
+        long startedAt = System.currentTimeMillis();
         String aiRaw = aiService.callAi(prompt);
+        long latencyMs = System.currentTimeMillis() - startedAt;
 
         String aiText = aiRaw;
         List<String> quickReplies = new ArrayList<>();
@@ -156,6 +160,10 @@ public class AIChatService {
 
         session.setUpdatedAt(LocalDateTime.now());
 
+        Long eventId = eventLogService.recordChat(new AiEventLogService.ChatCall(
+                userId, AIChatPromptService.PROMPT_VERSION, message, context, aiText, latencyMs,
+                "AI_CHAT_MESSAGE", aiMsg.getId()));
+
         return AIChatResponse.builder()
                 .sessionId(sessionId)
                 .userMessage(ChatMessageDto.builder()
@@ -172,6 +180,7 @@ public class AIChatService {
                         .createdAt(aiMsg.getCreatedAt())
                         .build())
                 .evidence(context.lines().stream().map(ChatEvidenceDto::from).toList())
+                .eventId(eventId)
                 .build();
     }
     private List<String> parseQuickReplies(String quickRepliesJson) {

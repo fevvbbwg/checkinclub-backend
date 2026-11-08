@@ -12,6 +12,9 @@ import java.util.stream.Collectors;
 @Service
 public class AIChatPromptService {
 
+    // 프롬프트를 바꾸면 올린다. 호출 기록에서 버전별 결과를 비교한다
+    public static final String PROMPT_VERSION = "chat-2026-11-08";
+
     public String buildChatPrompt(
             User user,
             String userMessage,
