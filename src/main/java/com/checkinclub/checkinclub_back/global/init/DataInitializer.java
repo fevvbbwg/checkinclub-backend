@@ -675,7 +675,7 @@ public class DataInitializer {
                             LocalDate startDate, LocalDate targetDate) {
         return goalRepository.save(Goal.builder()
                 .user(user)
-                .workspace(crew)
+                .crewId(crew == null ? null : crew.getId())
                 .goalType(goalType)
                 .title(title)
                 .description(description)

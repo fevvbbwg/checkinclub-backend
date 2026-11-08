@@ -66,7 +66,7 @@ public class GoalMedalService {
 
         Goal retriedGoal = Goal.builder()
                 .user(original.getUser())
-                .workspace(original.getWorkspace())
+                .crewId(original.getCrewId())
                 .goalType(original.getGoalType())
                 .title(original.getTitle())
                 .description(original.getDescription())

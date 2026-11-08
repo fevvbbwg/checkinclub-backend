@@ -4,8 +4,7 @@ import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.Check
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus;
 import com.checkinclub.checkinclub_back.domain.personal.goal.repository.GoalRepository;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
-import com.checkinclub.checkinclub_back.domain.social.crew.enums.CrewStatus;
-import com.checkinclub.checkinclub_back.domain.social.crew.repository.CrewRepository;
+import com.checkinclub.checkinclub_back.domain.port.CrewDirectory;
 import com.checkinclub.checkinclub_back.dto.response.AdminDashboardResponse;
 import com.checkinclub.checkinclub_back.dto.response.DailyCheckinCountResponse;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +23,7 @@ public class AdminDashboardService {
 
     private final UserRepository userRepository;
     private final CheckInRepository checkInRepository;
-    private final CrewRepository crewRepository;
+    private final CrewDirectory crewDirectory;
     private final GoalRepository goalRepository;
 
     public AdminDashboardResponse getDashboardSummary() {
@@ -35,9 +34,7 @@ public class AdminDashboardService {
         long todayCheckins = checkInRepository.countByCheckinDate(LocalDate.now());
 
         // 3. 현재 운영/활성화된 크루 수
-        long activeCrews = crewRepository.countByStatus(CrewStatus.RECRUITING) +
-                crewRepository.countByStatus(CrewStatus.WAITING_TO_START) +
-                crewRepository.countByStatus(CrewStatus.IN_PROGRESS);
+        long activeCrews = crewDirectory.countActiveCrews();
 
         long totalCheckins = checkInRepository.count();
         long totalGoals = goalRepository.countByStatusNot(GoalStatus.DELETED);

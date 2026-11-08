@@ -91,36 +91,6 @@ public class GoalResponse {
     private List<ActionResponse> actions;
 
 
-    public static GoalResponse from(Goal goal) {
-        return GoalResponse.builder()
-                .goalId(goal.getId())
-                .userId(goal.getUser().getId())
-                .crewId(goal.getWorkspace() != null ? goal.getWorkspace().getId() : null)
-                .crewName(goal.getWorkspace() != null ? goal.getWorkspace().getName() : null)
-                .goalType(goal.getGoalType())
-                .title(goal.getTitle())
-                .description(goal.getDescription())
-                .category(goal.getCategory())
-                .raceCourse(goal.getRaceCourse())
-                .status(goal.getStatus())
-                .isAiGenerated(goal.getIsAiGenerated())
-                .completionRate(goal.getCompletionRate())
-                .actionCompletionRate(goal.getActionCompletionRate())
-                .outcomeProgressRate(goal.getOutcomeProgressRate())
-                .medalType(goal.getMedalType())
-                .checkInRate(goal.getCheckInRate())
-                .isEvaluated(goal.getIsEvaluated())
-                .completedAt(goal.getCompletedAt())
-                .typeSpecificData(goal.getTypeSpecificData())
-                .startDate(goal.getStartDate())
-                .targetDate(goal.getTargetDate())
-                .progressMessage(goal.getProgressMessage())
-                .daysRemaining(goal.getDaysRemaining())
-                .dDayLabel(buildDDayLabel(goal))
-                .createdAt(goal.getCreatedAt())
-                .build();
-    }
-
     public static String buildDDayLabel(Goal goal) {
         long days = goal.getDaysRemaining();
         return days > 0 ? "D-" + days : "D-DAY";

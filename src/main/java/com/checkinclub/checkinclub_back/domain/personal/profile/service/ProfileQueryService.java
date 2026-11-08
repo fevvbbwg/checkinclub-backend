@@ -10,8 +10,8 @@ import com.checkinclub.checkinclub_back.domain.personal.profile.dto.response.Pro
 import com.checkinclub.checkinclub_back.domain.personal.profile.dto.response.ProfileStatItemResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
-import com.checkinclub.checkinclub_back.domain.social.CrewMember.entity.CrewMember;
-import com.checkinclub.checkinclub_back.domain.social.CrewMember.repository.CrewMemberRepository;
+import com.checkinclub.checkinclub_back.domain.port.CrewDirectory;
+import com.checkinclub.checkinclub_back.domain.port.CrewMembership;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +27,7 @@ public class ProfileQueryService {
     private final UserRepository userRepository;
     private final GoalRepository goalRepository;
     private final CheckInFeedRepository checkInFeedRepository;
-    private final CrewMemberRepository crewMemberRepository;
+    private final CrewDirectory crewDirectory;
 
     public ProfileResponse getMyProfile(Long userId) {
         User user = userRepository.findById(userId)
@@ -46,32 +46,30 @@ public class ProfileQueryService {
         List<ProfileCrewResponse> crews = List.of();
         ProfileMostActiveCrewResponse mostActiveCrew = null;
         try {
-            List<CrewMember> crewMembers = crewMemberRepository.findByUserIdOrderByJoinedAtDesc(userId);
+            List<CrewMembership> memberships = crewDirectory.findMembershipsOf(userId);
 
-            crews = crewMembers.stream()
-                    .filter(member -> member.getWorkspace() != null)
-                    .map(member -> ProfileCrewResponse.builder()
-                            .crewId(member.getWorkspace().getId())
-                            .crewName(member.getWorkspace().getName())
-                            .role(member.getRole())
-                            .currentMembersCount(member.getWorkspace().getCurrentMembersCount())
-                            .maxMembers(member.getWorkspace().getMaxMembers())
-                            .totalTeamDistance(safeLong(member.getWorkspace().getTotalTeamDistance()))
-                            .progress(safeRate(member.getWorkspace().getAverageCompletionRate()) + "%")
+            crews = memberships.stream()
+                    .map(membership -> ProfileCrewResponse.builder()
+                            .crewId(membership.crew().id())
+                            .crewName(membership.crew().name())
+                            .role(membership.role())
+                            .currentMembersCount(membership.crew().currentMembersCount())
+                            .maxMembers(membership.crew().maxMembers())
+                            .totalTeamDistance(safeLong(membership.crew().totalTeamDistance()))
+                            .progress(safeRate(membership.crew().averageCompletionRate()) + "%")
                             .build())
                     .toList();
 
-            mostActiveCrew = crewMembers.stream()
-                    .filter(member -> member.getWorkspace() != null)
-                    .max(Comparator.comparing(member -> safeLong(member.getWorkspace().getTotalTeamDistance())))
-                    .map(member -> ProfileMostActiveCrewResponse.builder()
-                            .crewId(member.getWorkspace().getId())
-                            .crewName(member.getWorkspace().getName())
-                            .recentCheckins("최근 체크인 " + member.getWorkspace().getCurrentMembersCount() + "명 참여")
+            mostActiveCrew = memberships.stream()
+                    .max(Comparator.comparing(membership -> safeLong(membership.crew().totalTeamDistance())))
+                    .map(membership -> ProfileMostActiveCrewResponse.builder()
+                            .crewId(membership.crew().id())
+                            .crewName(membership.crew().name())
+                            .recentCheckins("최근 체크인 " + membership.crew().currentMembersCount() + "명 참여")
                             .stats(List.of(
-                                    new ProfileStatItemResponse(safeRate(member.getWorkspace().getAverageCompletionRate()) + "%", "진행률"),
-                                    new ProfileStatItemResponse(String.valueOf(member.getWorkspace().getCurrentMembersCount()), "멤버"),
-                                    new ProfileStatItemResponse(String.valueOf(Math.max(member.getMemberRank() == null ? 1 : member.getMemberRank(), 1)), "순위")
+                                    new ProfileStatItemResponse(safeRate(membership.crew().averageCompletionRate()) + "%", "진행률"),
+                                    new ProfileStatItemResponse(String.valueOf(membership.crew().currentMembersCount()), "멤버"),
+                                    new ProfileStatItemResponse(String.valueOf(Math.max(membership.memberRank() == null ? 1 : membership.memberRank(), 1)), "순위")
                             ))
                             .build())
                     .orElse(null);

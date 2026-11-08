@@ -15,7 +15,8 @@ import com.checkinclub.checkinclub_back.domain.personal.goal.dto.request.GoalCre
 import com.checkinclub.checkinclub_back.domain.personal.goal.dto.request.GoalValidationRequest;
 import com.checkinclub.checkinclub_back.domain.personal.goal.dto.response.*;
 import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
-import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
+import com.checkinclub.checkinclub_back.domain.port.CrewBrief;
+import com.checkinclub.checkinclub_back.domain.port.CrewDirectory;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalType;
 import com.checkinclub.checkinclub_back.domain.personal.goal.repository.GoalRepository;
@@ -59,7 +60,7 @@ public class GoalService {
     private final CheckInRepository checkInRepository;
     private final ActionService actionService;
     private final CalendarScheduleService calendarScheduleService;
-    private final com.checkinclub.checkinclub_back.domain.social.crew.repository.CrewRepository crewRepository;
+    private final CrewDirectory crewDirectory;
     private final com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService notificationCommandService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -247,12 +248,14 @@ public class GoalService {
     }
 
     @Transactional
-    public GoalResponse createCrewGoal(Long userId, Crew crew, UserContextRequest surveyReq) {
+    public GoalResponse createCrewGoal(Long userId, Long crewId, UserContextRequest surveyReq) {
+        CrewBrief crew = crewDirectory.findCrew(crewId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REQUEST, "존재하지 않는 크루입니다."));
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("사용자를 찾을 수 없습니다."));
 
         GoalType goalType = GoalType.TYPE_A;
-        String raceCourse = crew.getName() + " 코스";
+        String raceCourse = crew.name() + " 코스";
         Map<String, Object> typeSpecificData = new HashMap<>();
         typeSpecificData.put("target_days", 30);
         typeSpecificData.put("success_days", 0);
@@ -261,8 +264,8 @@ public class GoalService {
         if (surveyReq != null && surveyReq.getLifestyle() != null) {
             userContextService.saveOrUpdate(userId, surveyReq);
             String contextSummary = userContextService.getPromptSummary(userId);
-            String fullPrompt = "크루 공동 목표: [" + crew.getCrewGoal() + "]\n내 라이프스타일 맥락:\n" + contextSummary;
-            String aiRaw = aiService.analyzeGoalType(crew.getCrewGoal(), fullPrompt);
+            String fullPrompt = "크루 공동 목표: [" + crew.crewGoal() + "]\n내 라이프스타일 맥락:\n" + contextSummary;
+            String aiRaw = aiService.analyzeGoalType(crew.crewGoal(), fullPrompt);
 
             try {
                 String cleaned = aiRaw.replaceAll("(?s)```json\\s*", "").replaceAll("```", "").trim();
@@ -278,18 +281,18 @@ public class GoalService {
             }
         }
 
-        LocalDate fallbackStartDate = crew.getStartDate() != null ? crew.getStartDate() : LocalDate.now();
-        LocalDate fallbackEndDate = crew.getEndDate() != null ? crew.getEndDate() : LocalDate.now().plusDays(30);
+        LocalDate fallbackStartDate = crew.startDate() != null ? crew.startDate() : LocalDate.now();
+        LocalDate fallbackEndDate = crew.endDate() != null ? crew.endDate() : LocalDate.now().plusDays(30);
 
         Goal savedGoal = goalRepository.save(
                 Goal.builder()
                         .user(user)
-                        .workspace(crew)
+                        .crewId(crew.id())
                         .goalType(goalType)
-                        .title(crew.getCrewGoal() != null && !crew.getCrewGoal().isBlank()
-                                ? crew.getCrewGoal()
-                                : crew.getName())
-                        .description(crew.getCrewGoal() + " 달성을 위해 코치가 짜준 설계")
+                        .title(crew.crewGoal() != null && !crew.crewGoal().isBlank()
+                                ? crew.crewGoal()
+                                : crew.name())
+                        .description(crew.crewGoal() + " 달성을 위해 코치가 짜준 설계")
                         .raceCourse(raceCourse)
                         .typeSpecificData(typeSpecificData)
                         .isAiGenerated(true)
@@ -393,7 +396,7 @@ public class GoalService {
         return goalRepository.findByUserIdAndWorkspaceId(userId, crewId)
                 .orElseGet(() -> {
                     log.info("크루 멤버의 목표가 존재하지 않아 자동 생성합니다. (UserId: {}, CrewId: {})", userId, crewId);
-                    com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew crew = crewRepository.findById(crewId)
+                    CrewBrief crew = crewDirectory.findCrew(crewId)
                             .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_REQUEST, "존재하지 않는 크루입니다."));
 
                     User user = userRepository.findById(userId)
@@ -401,9 +404,9 @@ public class GoalService {
 
                     Goal newGoal = Goal.builder()
                             .user(user)
-                            .workspace(crew)
-                            .title(crew.getName() + " 레이스")
-                            .description(crew.getDescription())
+                            .crewId(crew.id())
+                            .title(crew.name() + " 레이스")
+                            .description(crew.description())
                             .goalType(GoalType.TYPE_A)
                             .status(GoalStatus.GOAL_READY)
                             .startDate(LocalDate.now())
@@ -441,14 +444,20 @@ public class GoalService {
         return toGoalResponse(goal);
     }
 
+    /** 목표에 달린 크루 요약. 크루 목표가 아니거나 크루가 사라졌으면 null */
+    private CrewBrief crewOf(Goal goal) {
+        return goal.getCrewId() == null ? null : crewDirectory.findCrew(goal.getCrewId()).orElse(null);
+    }
+
     public GoalResponse toGoalResponse(Goal goal) {
         List<ActionResponse> actions = actionService.getActionsByGoal(goal.getId());
+        CrewBrief crew = crewOf(goal);
 
         return GoalResponse.builder()
                 .goalId(goal.getId())
                 .userId(goal.getUser().getId())
-                .crewId(goal.getWorkspace() != null ? goal.getWorkspace().getId() : null)
-                .crewName(goal.getWorkspace() != null ? goal.getWorkspace().getName() : null)
+                .crewId(goal.getCrewId())
+                .crewName(crew != null ? crew.name() : null)
                 .goalType(goal.getGoalType())
                 .title(goal.getTitle())
                 .description(goal.getDescription())
@@ -487,20 +496,20 @@ public class GoalService {
             userContextService.saveOrUpdate(userId, survey);
         }
 
-        Crew crew = goal.getWorkspace();
+        CrewBrief crew = crewOf(goal);
         if (crew == null) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "크루와 연계된 목표가 아닙니다.");
         }
 
         String contextSummary = userContextService.getPromptSummary(userId);
-        String fullPrompt = "크루 공동 목표: [" + crew.getCrewGoal() + "]\n내 라이프스타일 맥락:\n" + contextSummary;
-        String aiRaw = aiService.analyzeGoalType(crew.getCrewGoal(), fullPrompt);
+        String fullPrompt = "크루 공동 목표: [" + crew.crewGoal() + "]\n내 라이프스타일 맥락:\n" + contextSummary;
+        String aiRaw = aiService.analyzeGoalType(crew.crewGoal(), fullPrompt);
 
         try {
             String cleaned = aiRaw.replaceAll("(?s)```json\\s*", "").replaceAll("```", "").trim();
             JsonNode node = objectMapper.readTree(cleaned);
             goal.setGoalType(GoalType.valueOf(node.path("goalType").asText("TYPE_A")));
-            goal.setRaceCourse(node.path("raceCourse").asText(crew.getName() + " 코스"));
+            goal.setRaceCourse(node.path("raceCourse").asText(crew.name() + " 코스"));
             JsonNode dataNode = node.path("typeSpecificData");
             if (!dataNode.isMissingNode()) {
                 goal.setTypeSpecificData(objectMapper.convertValue(dataNode, Map.class));
@@ -569,10 +578,11 @@ public class GoalService {
             );
         }
 
+        CrewBrief feedCrew = crewOf(goal);
         return GoalFeedResponse.builder()
                 .goalId(goal.getId())
-                .crewId(goal.getWorkspace() != null ? goal.getWorkspace().getId() : null)
-                .crewName(goal.getWorkspace() != null ? goal.getWorkspace().getName() : null)
+                .crewId(goal.getCrewId())
+                .crewName(feedCrew != null ? feedCrew.name() : null)
                 .goalTitle(goal.getTitle())
                 .goalType(goal.getGoalType() != null ? goal.getGoalType().name() : null)
                 .status(goal.getStatus() != null ? goal.getStatus().name() : null)

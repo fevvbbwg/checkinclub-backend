@@ -65,14 +65,14 @@ public interface CheckInRepository extends JpaRepository<CheckIn, Long> {
             com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionKind kind
     );
 
-    List<CheckIn> findByAction_Goal_Workspace_IdOrderByCreatedAtDesc(Long workspaceId);
+    List<CheckIn> findByAction_Goal_CrewIdOrderByCreatedAtDesc(Long workspaceId);
 
     // 🚀 관리자(Admin) 페이징 조회용 메서드 추가
     Page<CheckIn> findByAction_Kind(ActionKind kind, Pageable pageable);
 
     Page<CheckIn> findAllByUserIdOrderByCreatedAtDesc(Long userId, Pageable pageable);
 
-    Page<CheckIn> findAllByAction_Goal_Workspace_IdOrderByCreatedAtDesc(Long workspaceId, Pageable pageable);
+    Page<CheckIn> findAllByAction_Goal_CrewIdOrderByCreatedAtDesc(Long workspaceId, Pageable pageable);
 
     @Query("""
             SELECT COUNT(DISTINCT c.checkinDate)

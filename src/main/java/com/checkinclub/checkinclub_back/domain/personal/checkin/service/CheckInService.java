@@ -25,10 +25,7 @@ import com.checkinclub.checkinclub_back.domain.personal.notification.enums.Notif
 import com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
-import com.checkinclub.checkinclub_back.domain.social.CrewMember.entity.CrewMember;
-import com.checkinclub.checkinclub_back.domain.social.CrewMember.repository.CrewMemberRepository;
-import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
-import com.checkinclub.checkinclub_back.domain.social.crew.enums.CrewStatus;
+import com.checkinclub.checkinclub_back.domain.port.CrewDirectory;
 import com.checkinclub.checkinclub_back.domain.test.MinioService;
 import com.checkinclub.checkinclub_back.domain.port.LlmPort;
 import lombok.RequiredArgsConstructor;
@@ -62,7 +59,7 @@ public class CheckInService {
     private final GoalProgressService goalProgressService;
     private final LlmPort aiService;
     private final MinioService minioService;
-    private final CrewMemberRepository crewMemberRepository;
+    private final CrewDirectory crewDirectory;
     private final NotificationCommandService notificationCommandService;
     private final ExpService expService;
 
@@ -122,7 +119,7 @@ public class CheckInService {
         // 일일 체크인 성공 시 10 EXP 지급 및 레벨업 시스템 가동
         ExpGainResult expResult = expService.gainExp(user, 10, ExpSource.DAILY_CHECK_IN);
 
-        notifyCrewMembers(user, action.getGoal().getWorkspace());
+        notifyCrewMembers(user, action.getGoal().getCrewId());
         long remainingToday = countRemainingToday(user, task);
         notifyRemainingToday(user, task, remainingToday);
 
@@ -154,8 +151,7 @@ public class CheckInService {
     }
 
     private void validateCrewInProgress(DailyCheckinTask task) {
-        Crew crew = task.getGoal().getWorkspace();
-        if (crew != null && crew.getStatus() != CrewStatus.IN_PROGRESS) {
+        if (!crewDirectory.isRaceInProgress(task.getGoal().getCrewId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "레이스가 공식적으로 시작된 뒤 체크인을 진행할 수 있습니다.");
         }
     }
@@ -247,17 +243,15 @@ public class CheckInService {
         }
     }
 
-    private void notifyCrewMembers(User actor, Crew crew) {
-        if (crew == null) {
+    private void notifyCrewMembers(User actor, Long crewId) {
+        List<Long> recipientIds = crewDirectory.findMemberUserIds(crewId).stream()
+                .filter(id -> !id.equals(actor.getId()))
+                .toList();
+        if (recipientIds.isEmpty()) {
             return;
         }
 
-        List<CrewMember> members = crewMemberRepository.findByWorkspaceIdOrderByJoinedAtAsc(crew.getId());
-        for (CrewMember member : members) {
-            User recipient = member.getUser();
-            if (recipient.getId().equals(actor.getId())) {
-                continue;
-            }
+        for (User recipient : userRepository.findAllById(recipientIds)) {
             notificationCommandService.notify(
                     recipient,
                     NotificationType.CHECKIN_CREATED,
@@ -307,7 +301,7 @@ public class CheckInService {
 
     @Transactional(readOnly = true)
     public List<CheckInFeedResponse> getCrewFeed(Long crewId, Long userId) {
-        List<CheckIn> checkIns = checkInRepository.findByAction_Goal_Workspace_IdOrderByCreatedAtDesc(crewId);
+        List<CheckIn> checkIns = checkInRepository.findByAction_Goal_CrewIdOrderByCreatedAtDesc(crewId);
         List<Long> checkInIds = checkIns.stream().map(CheckIn::getId).toList();
 
         Map<Long, Map<String, Integer>> reactionCountsMap =
@@ -409,7 +403,7 @@ public class CheckInService {
 
     @Transactional(readOnly = true)
     public Page<CheckInFeedResponse> getAdminCrewCheckIns(Long crewId, Pageable pageable) {
-        Page<CheckIn> checkIns = checkInRepository.findAllByAction_Goal_Workspace_IdOrderByCreatedAtDesc(crewId, pageable);
+        Page<CheckIn> checkIns = checkInRepository.findAllByAction_Goal_CrewIdOrderByCreatedAtDesc(crewId, pageable);
         List<Long> checkInIds = checkIns.getContent().stream().map(CheckIn::getId).toList();
         Map<Long, Map<String, Integer>> reactionCountsMap =
                 (checkInIds.isEmpty() ? List.<Object[]>of() : checkInReactionRepository.countByCheckInIdsGroupByEmoji(checkInIds)).stream()

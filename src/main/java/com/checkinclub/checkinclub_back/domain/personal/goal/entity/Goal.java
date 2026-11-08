@@ -5,7 +5,6 @@ import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalType;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.MedalType;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
-import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
 import com.checkinclub.checkinclub_back.global.common.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
@@ -40,9 +39,10 @@ public class Goal extends BaseEntity {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "workspace_id")
-    private Crew workspace;
+    // 크루는 social 의 것이라 연관으로 들지 않고 id 만 든다. 컬럼명은 스키마 그대로 workspace_id.
+    // 크루 정보가 필요하면 CrewDirectory 포트로 물어본다.
+    @Column(name = "workspace_id")
+    private Long crewId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "goal_type", nullable = false)

@@ -169,7 +169,7 @@ public class CrewCommandService {
         crew.incrementMemberCount();
         invite.setStatus(InviteStatus.ACCEPTED);
 
-        goalService.createCrewGoal(userId, crew, null);
+        goalService.createCrewGoal(userId, crew.getId(), null);
 
         notifyCrewMembersOnJoin(crew, user);
 
@@ -202,7 +202,7 @@ public class CrewCommandService {
                 .build());
         crew.incrementMemberCount();
 
-        goalService.createCrewGoal(userId, crew, request != null ? request.getSurvey() : null);
+        goalService.createCrewGoal(userId, crew.getId(), request != null ? request.getSurvey() : null);
 
         activityLogService.logActivity(user, ActivityType.CREW_JOIN, Map.of(
                 "crewId", crew.getId(),

@@ -45,7 +45,7 @@ public interface GoalRepository  extends JpaRepository<Goal, Long> {
             """)
     List<Goal> findArchivedByUserId(@Param("userId") Long userId, @Param("today") java.time.LocalDate today);
 
-    @Query("SELECT g FROM Goal g WHERE g.user.id = :userId AND g.workspace.id = :workspaceId AND g.status != 'DELETED'")
+    @Query("SELECT g FROM Goal g WHERE g.user.id = :userId AND g.crewId = :workspaceId AND g.status != 'DELETED'")
     java.util.Optional<Goal> findByUserIdAndWorkspaceId(@Param("userId") Long userId, @Param("workspaceId") Long workspaceId);
 
     @Query("""

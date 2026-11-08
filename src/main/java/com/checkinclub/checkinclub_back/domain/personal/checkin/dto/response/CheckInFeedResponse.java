@@ -77,8 +77,7 @@ public class CheckInFeedResponse {
                                 : null
                 )
                 .crewId(checkIn.getAction() != null && checkIn.getAction().getGoal() != null
-                        && checkIn.getAction().getGoal().getWorkspace() != null
-                        ? checkIn.getAction().getGoal().getWorkspace().getId()
+                        ? checkIn.getAction().getGoal().getCrewId()
                         : null)
                 .goalTitle(
                         checkIn.getAction() != null && checkIn.getAction().getGoal() != null
