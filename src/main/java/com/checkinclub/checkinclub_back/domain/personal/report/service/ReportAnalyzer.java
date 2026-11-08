@@ -157,7 +157,7 @@ public class ReportAnalyzer {
         ReportContent content = new ReportContent(
                 enough, false, stats, dayRates, timeBands, persona, headline,
                 strengths, weaknesses, goalFits, fitSummary, prescription, missions,
-                closing(completionRate, enough), race, profile.profile()
+                closing(completionRate, enough), race, profile.profile(), null
         );
         List<String> facts = new ArrayList<>(facts(stats, dayRates, timeBands, goalFits, race, start, lastDay));
         facts.addAll(profile.facts());

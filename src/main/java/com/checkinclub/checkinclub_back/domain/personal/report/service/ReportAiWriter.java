@@ -3,9 +3,11 @@ package com.checkinclub.checkinclub_back.domain.personal.report.service;
 import com.checkinclub.checkinclub_back.domain.personal.report.entity.ReportContent;
 import com.checkinclub.checkinclub_back.domain.personal.report.entity.ReportContent.Insight;
 import com.checkinclub.checkinclub_back.domain.personal.report.entity.ReportContent.Persona;
+import com.checkinclub.checkinclub_back.domain.personal.report.entity.ReportContent.Plan;
+import com.checkinclub.checkinclub_back.domain.personal.report.entity.ReportContent.PlanDay;
 import com.checkinclub.checkinclub_back.domain.personal.report.entity.ReportContent.Prescription;
 import com.checkinclub.checkinclub_back.domain.personal.report.entity.ReportContent.Profile;
-import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
+import com.checkinclub.checkinclub_back.domain.port.LlmPort;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +27,7 @@ import java.util.stream.Collectors;
 @Slf4j
 public class ReportAiWriter {
 
-    private final OllamaAIService ollamaAIService;
+    private final LlmPort ollamaAIService;
     private final ObjectMapper objectMapper;
 
     public ReportContent write(ReportAnalyzer.Draft draft) {
@@ -50,12 +52,74 @@ public class ReportAiWriter {
                     missions(root.path("missions"), c.missions()),
                     text(root, "closing", c.closing()),
                     c.race(),
-                    profile(c.profile(), root)
+                    profile(c.profile(), root),
+                    c.plan()
             );
         } catch (Exception e) {
             log.warn("퍼스널 리포트 AI 작성 실패 — 규칙 문장 사용 | error={}", e.getMessage());
             return c;
         }
+    }
+
+    /** 캘린더 플랜 — 날짜 · 바쁨 · 권장 행동은 그대로 두고 조언 문장만 다시 쓴다 */
+    public ReportContent writePlan(ReportAnalyzer.Draft draft) {
+        ReportContent c = draft.content();
+        Plan plan = c.plan();
+        try {
+            JsonNode root = objectMapper.readTree(ollamaAIService.callAiJson(planPrompt(draft)));
+            JsonNode tips = root.path("tips");
+            List<PlanDay> days = new ArrayList<>();
+            for (int i = 0; i < plan.days().size(); i++) {
+                PlanDay d = plan.days().get(i);
+                String tip = tips.isArray() && i < tips.size() ? tips.get(i).asText("").trim() : "";
+                days.add(new PlanDay(d.date(), d.day(), d.busyMinutes(), d.level(), d.freeWindow(),
+                        d.focus(), d.actions(), tip.isEmpty() ? d.tip() : tip));
+            }
+            Persona p = c.persona();
+            return new ReportContent(
+                    c.enoughData(), true, c.stats(), c.dayRates(), c.timeBands(),
+                    new Persona(p.code(), p.name(), p.tagline(), text(root, "summary", p.description()), p.traits()),
+                    text(root, "headline", c.headline()),
+                    c.strengths(), c.weaknesses(), c.goalFits(), c.fitSummary(), c.prescription(),
+                    missions(root.path("missions"), c.missions()),
+                    text(root, "closing", c.closing()),
+                    c.race(), c.profile(),
+                    new Plan(plan.busyPercent(), plan.heavyCount(), plan.bestDay(), days)
+            );
+        } catch (Exception e) {
+            log.warn("캘린더 플랜 AI 작성 실패 — 규칙 문장 사용 | error={}", e.getMessage());
+            return c;
+        }
+    }
+
+    private String planPrompt(ReportAnalyzer.Draft draft) {
+        return String.format("""
+                너는 체크인클럽의 AI 감독관이야. 이 사람의 다음 %d일 캘린더를 보고 날마다 무엇을 하면 좋을지 조언해.
+                일정 제목은 모르고, 바쁜 시간과 빈 시간만 알아.
+
+                [사실]
+                - %s
+
+                [규칙]
+                - 시간 · 권장 행동 이름은 [사실] 그대로 쓰고 바꾸지 마
+                - tips 에는 날짜와 요일을 쓰지 마 (화면에 이미 보여)
+                - 빡빡한 날은 줄이라고, 여유로운 날은 몰아서 하라고 권해
+                - 모든 문장은 "~요"로 끝나는 완결된 문장, 이모지 금지
+                - tips 는 [사실]의 날짜 순서대로 정확히 %d개
+
+                [출력 — JSON 만. 값은 말투 예시일 뿐, 내용은 [사실]로 새로 써]
+                {
+                  "headline": "토요일 오후에 몰아서 달리면 되는 한 주예요 (30자 이내)",
+                  "summary": "이번 주를 어떻게 나눠 달릴지 2문장 (80자 이내)",
+                  "tips": ["날짜별 한 줄 조언, 빈 시간과 권장 행동을 넣어서 (각 30자 이내)"],
+                  "missions": ["이번 주 실천 미션 3개 (각 20자 이내)"],
+                  "closing": "마무리 한 문장 (30자 이내)"
+                }
+                """,
+                draft.content().plan().days().size(),
+                String.join("\n- ", draft.facts()),
+                draft.content().plan().days().size()
+        );
     }
 
     private String prompt(ReportAnalyzer.Draft draft) {

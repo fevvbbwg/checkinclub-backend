@@ -36,6 +36,7 @@ public class PersonalReportService {
     private final UserRepository userRepository;
     private final ReportAnalyzer analyzer;
     private final ReportAiWriter aiWriter;
+    private final CalendarPlanAnalyzer calendarPlanAnalyzer;
 
     // ───────────────────────────── 조회 · 관리
 
@@ -138,6 +139,26 @@ public class PersonalReportService {
         // 화면의 숫자와 리포트 본문의 숫자가 어긋나지 않도록 할 일 기준 달성률 하나로 보여준다
         apply(report, content, content.stats().completionRate());
         return reportRepository.save(report);
+    }
+
+    /** 오늘부터 7일 — 같은 날 다시 받으면 덮어쓴다 */
+    public ReportDetailResponse generateCalendarPlan(Long userId) {
+        LocalDate start = LocalDate.now(ReportAnalyzer.KST);
+        ReportAnalyzer.Draft draft = calendarPlanAnalyzer.analyze(userId, start, 7);
+        ReportContent content = aiWriter.writePlan(draft);
+
+        PersonalReport report = reportRepository.findByUserIdAndTypeAndPeriodStart(userId, ReportType.CALENDAR, start)
+                .orElseGet(() -> PersonalReport.builder()
+                        .user(userRepository.getReferenceById(userId))
+                        .type(ReportType.CALENDAR)
+                        .periodStart(start)
+                        .build());
+        report.setPeriodEnd(start.plusDays(6));
+        report.setTitle(String.format("%d월 %d일부터 7일 캘린더 플랜", start.getMonthValue(), start.getDayOfMonth()));
+        report.setRead(false);
+        // 목록의 큰 숫자 자리엔 달성률 대신 평균 바쁨을 둔다
+        apply(report, content, content.plan().busyPercent());
+        return ReportDetailResponse.from(reportRepository.save(report));
     }
 
     private void apply(PersonalReport report, ReportContent content, int rate) {

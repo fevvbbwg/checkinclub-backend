@@ -49,6 +49,14 @@ public class ReportController {
         return ResponseEntity.ok(ApiResponse.success(response, "주간 리포트가 도착했어요."));
     }
 
+    // 캘린더 플랜 받기 (POST /reports/calendar)
+    @PostMapping("/calendar")
+    public ResponseEntity<ApiResponse<ReportDetailResponse>> generateCalendarPlan() {
+        return ResponseEntity.ok(ApiResponse.success(
+                reportService.generateCalendarPlan(SecurityUtil.getCurrentUserId()),
+                "AI 감독관이 캘린더를 보고 이번 주 플랜을 짰어요."));
+    }
+
     // 완주 리포트 받기 (POST /reports/race/{goalId})
     @PostMapping("/race/{goalId}")
     public ResponseEntity<ApiResponse<ReportDetailResponse>> generateRace(@PathVariable Long goalId) {

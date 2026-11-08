@@ -23,7 +23,8 @@ public record ReportContent(
         List<String> missions,
         String closing,
         Race race,
-        Profile profile
+        Profile profile,
+        Plan plan
 ) {
 
     public record Stats(
@@ -74,6 +75,15 @@ public record ReportContent(
     public record Trait(String label, String value, String source) {}
 
     public record FreeWindow(String day, String time, String source, String note) {}
+
+    /**
+     * 캘린더 플랜 — 다음 며칠의 개인 일정 밀도(규칙)와 그날 할 만큼의 행동(규칙), 한 줄 조언(AI).
+     * level: 여유 / 보통 / 빡빡, focus: 그날 권하는 강도
+     */
+    public record Plan(int busyPercent, int heavyCount, String bestDay, List<PlanDay> days) {}
+
+    public record PlanDay(String date, String day, int busyMinutes, String level, String freeWindow,
+                          String focus, List<String> actions, String tip) {}
 
     public record Race(String goalTitle, String goalType, String resultStatus, String medal, int aiRedesignCount) {}
 }
