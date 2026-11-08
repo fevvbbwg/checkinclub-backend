@@ -38,6 +38,10 @@ public class Action extends BaseEntity {
     @Column(columnDefinition = "TEXT")
     private String rationale;
 
+    // 한 번에 걸리는 시간(분). 모르면 비워 둔다
+    @Column(name = "estimated_minutes")
+    private Integer estimatedMinutes;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "goal_id", nullable = false)
     private Goal goal;

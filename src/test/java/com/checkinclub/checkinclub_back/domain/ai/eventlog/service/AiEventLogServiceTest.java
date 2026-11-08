@@ -54,12 +54,12 @@ class AiEventLogServiceTest {
         LocalDateTime now = LocalDateTime.of(2026, 11, 8, 15, 15);
         AiEventLog acted = chatAt(1L, now.minusHours(7));
         AiEventLog idle = chatAt(2L, now.minusHours(8));
-        when(events.findByPurposeAndOutcomeIsNullAndCreatedAtBetween(BrainPurpose.CHAT, now.minusDays(7), now.minusHours(6)))
+        when(events.findByPurposeInAndOutcomeIsNullAndCreatedAtBetween(List.of(BrainPurpose.CHAT, BrainPurpose.BRIEFING), now.minusDays(7), now.minusHours(6)))
                 .thenReturn(List.of(acted, idle));
         when(tasks.existsByUserIdAndCompletedAtBetween(1L, now.minusHours(7), now.minusHours(1))).thenReturn(true);
         when(tasks.existsByUserIdAndCompletedAtBetween(2L, now.minusHours(8), now.minusHours(2))).thenReturn(false);
 
-        int linked = service.linkChatOutcomes(now);
+        int linked = service.linkOutcomes(now);
 
         assertThat(linked).isEqualTo(2);
         assertThat(acted.getOutcome()).isEqualTo(AiOutcome.COMPLETED);
@@ -79,7 +79,7 @@ class AiEventLogServiceTest {
             return e;
         });
 
-        Long id = service.recordChat(new AiEventLogService.ChatCall(1L, "chat-v", "질문", CONTEXT, "답", 120, "AI_CHAT_MESSAGE", 9L));
+        Long id = service.record(new AiEventLogService.AiCall(BrainPurpose.CHAT, 1L, "chat-v", "질문", CONTEXT, "답", 120, "AI_CHAT_MESSAGE", 9L));
 
         ArgumentCaptor<AiEventLog> saved = ArgumentCaptor.forClass(AiEventLog.class);
         verify(events).save(saved.capture());
@@ -94,7 +94,7 @@ class AiEventLogServiceTest {
         when(users.findById(1L)).thenReturn(Optional.empty());
         when(events.save(any())).thenThrow(new IllegalStateException("db down"));
 
-        Long id = service.recordChat(new AiEventLogService.ChatCall(1L, "chat-v", "질문", CONTEXT, "답", 120, null, null));
+        Long id = service.record(new AiEventLogService.AiCall(BrainPurpose.CHAT, 1L, "chat-v", "질문", CONTEXT, "답", 120, null, null));
 
         assertThat(id).isNull();
     }

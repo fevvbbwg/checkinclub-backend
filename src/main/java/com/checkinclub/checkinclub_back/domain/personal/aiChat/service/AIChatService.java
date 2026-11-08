@@ -160,8 +160,8 @@ public class AIChatService {
 
         session.setUpdatedAt(LocalDateTime.now());
 
-        Long eventId = eventLogService.recordChat(new AiEventLogService.ChatCall(
-                userId, AIChatPromptService.PROMPT_VERSION, message, context, aiText, latencyMs,
+        Long eventId = eventLogService.record(new AiEventLogService.AiCall(
+                BrainPurpose.CHAT, userId, AIChatPromptService.PROMPT_VERSION, message, context, aiText, latencyMs,
                 "AI_CHAT_MESSAGE", aiMsg.getId()));
 
         return AIChatResponse.builder()

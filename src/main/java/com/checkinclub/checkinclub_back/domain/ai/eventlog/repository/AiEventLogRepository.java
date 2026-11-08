@@ -8,13 +8,14 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 public interface AiEventLogRepository extends JpaRepository<AiEventLog, Long> {
 
     // 결과를 아직 잇지 않은 호출
-    List<AiEventLog> findByPurposeAndOutcomeIsNullAndCreatedAtBetween(
-            BrainPurpose purpose, LocalDateTime from, LocalDateTime to);
+    List<AiEventLog> findByPurposeInAndOutcomeIsNullAndCreatedAtBetween(
+            Collection<BrainPurpose> purposes, LocalDateTime from, LocalDateTime to);
 
     @Modifying
     @Query("update AiEventLog e set e.trainingConsent = false where e.userId = :userId and e.trainingConsent = true")

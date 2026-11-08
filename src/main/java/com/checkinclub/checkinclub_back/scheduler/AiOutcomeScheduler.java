@@ -20,7 +20,7 @@ public class AiOutcomeScheduler {
     @Scheduled(cron = "0 15 * * * *", zone = "Asia/Seoul")
     public void linkOutcomes() {
         try {
-            int linked = eventLogService.linkChatOutcomes(LocalDateTime.now(ZoneId.of("Asia/Seoul")));
+            int linked = eventLogService.linkOutcomes(LocalDateTime.now(ZoneId.of("Asia/Seoul")));
             if (linked > 0) log.info("AI 호출 결과 연결 {}건", linked);
         } catch (Exception e) {
             log.warn("AI 호출 결과 연결 실패 | {}", e.getMessage());

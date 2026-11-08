@@ -28,6 +28,19 @@ public class ContextPlanner {
         chat.put(ContextTopic.MOMENTUM, Usage.RELEVANT);
         chat.put(ContextTopic.TASK_TYPE, Usage.RELEVANT);
         PLAN.put(BrainPurpose.CHAT, chat);
+
+        Map<ContextTopic, Usage> briefing = new EnumMap<>(ContextTopic.class);
+        briefing.put(ContextTopic.CONDITION, Usage.ALWAYS);
+        briefing.put(ContextTopic.SITUATION, Usage.ALWAYS);
+        briefing.put(ContextTopic.TODAY_TASKS, Usage.ALWAYS);
+        briefing.put(ContextTopic.CALENDAR, Usage.ALWAYS);
+        briefing.put(ContextTopic.TIME_PATTERN, Usage.ALWAYS);
+        briefing.put(ContextTopic.SURVEY, Usage.RELEVANT);
+        briefing.put(ContextTopic.MOMENTUM, Usage.RELEVANT);
+        briefing.put(ContextTopic.WEEKDAY, Usage.RELEVANT);
+        briefing.put(ContextTopic.TASK_TYPE, Usage.RELEVANT);
+        briefing.put(ContextTopic.STREAK, Usage.RELEVANT);
+        PLAN.put(BrainPurpose.BRIEFING, briefing);
     }
 
     // 질문에 이런 말이 있으면 그 주제가 관련 있다고 본다

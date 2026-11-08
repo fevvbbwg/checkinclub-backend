@@ -34,14 +34,14 @@ public class AiEventLogService {
     private final DailyCheckinTaskRepository taskRepository;
     private final PlatformTransactionManager transactionManager;
 
-    public record ChatCall(Long userId, String promptVersion, String question, ContextBundle context,
-                           String answer, long latencyMs, String relatedType, Long relatedId) {}
+    public record AiCall(BrainPurpose purpose, Long userId, String promptVersion, String question, ContextBundle context,
+                         String answer, long latencyMs, String relatedType, Long relatedId) {}
 
     /**
      * 기록이 실패해도 답변은 나가야 하므로 따로 커밋하고, 커밋 실패까지 삼킨다.
      * @return 기록 id. 실패하면 null
      */
-    public Long recordChat(ChatCall call) {
+    public Long record(AiCall call) {
         try {
             return requiresNew().execute(status -> {
                 boolean consent = userRepository.findById(call.userId())
@@ -49,7 +49,7 @@ public class AiEventLogService {
                         .orElse(false);
                 return eventLogRepository.save(AiEventLog.builder()
                         .userId(call.userId())
-                        .purpose(BrainPurpose.CHAT)
+                        .purpose(call.purpose())
                         .promptVersion(call.promptVersion())
                         .inputText(call.question())
                         .contextLines(call.context().lines().stream().map(EvidenceLine::text).toList())
@@ -73,12 +73,12 @@ public class AiEventLogService {
         return template;
     }
 
-    /** 결과 판정 시간이 지난 대화 호출에 체크인 여부를 잇는다 */
+    /** 결과 판정 시간이 지난 대화 · 브리핑 호출에 체크인 여부를 잇는다 */
     @Transactional
-    public int linkChatOutcomes(LocalDateTime now) {
+    public int linkOutcomes(LocalDateTime now) {
         LocalDateTime until = now.minusHours(OUTCOME_WINDOW_HOURS);
-        List<AiEventLog> pending = eventLogRepository.findByPurposeAndOutcomeIsNullAndCreatedAtBetween(
-                BrainPurpose.CHAT, now.minusDays(OUTCOME_LOOKBACK_DAYS), until);
+        List<AiEventLog> pending = eventLogRepository.findByPurposeInAndOutcomeIsNullAndCreatedAtBetween(
+                List.of(BrainPurpose.CHAT, BrainPurpose.BRIEFING), now.minusDays(OUTCOME_LOOKBACK_DAYS), until);
         for (AiEventLog event : pending) {
             LocalDateTime from = event.getCreatedAt();
             boolean acted = taskRepository.existsByUserIdAndCompletedAtBetween(
