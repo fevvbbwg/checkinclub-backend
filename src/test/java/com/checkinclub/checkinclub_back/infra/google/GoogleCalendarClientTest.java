@@ -35,7 +35,7 @@ class GoogleCalendarClientTest {
             requests.add(request);
             return Mono.just(response(requests.size() == 1 ? HttpStatus.CONFLICT : HttpStatus.OK, "{}"));
         });
-        client.upsertEvent("dummy", "app-calendar", "cic012345", "Action", Instant.now(), Instant.now().plusSeconds(1800), 1L);
+        client.upsertEvent("dummy", "app-calendar", "cic012345", "Action", Instant.now(), Instant.now().plusSeconds(1800), 1L, null);
         assertEquals(2, requests.size());
         assertEquals("POST", requests.get(0).method().name());
         assertEquals("PUT", requests.get(1).method().name());

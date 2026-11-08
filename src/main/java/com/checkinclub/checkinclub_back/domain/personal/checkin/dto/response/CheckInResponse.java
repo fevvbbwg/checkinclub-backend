@@ -27,4 +27,5 @@ public class CheckInResponse {
     private Integer newVehicleLevel;   // 변경된 차량 레벨
     private String newVehicleName;     // 변경된 차량 이름
     private Integer remainingTodayTasks; // 오늘 남은 할 일 수 (0 이면 오늘 몫 완주)
+    private boolean paceDown;          // 캘린더가 꽉 찬 날이라 워밍업만으로 오늘 몫을 채우는지
 }

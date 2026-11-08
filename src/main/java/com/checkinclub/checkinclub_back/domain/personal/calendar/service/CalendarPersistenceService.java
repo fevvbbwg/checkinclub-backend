@@ -57,9 +57,12 @@ public class CalendarPersistenceService {
         return connectionRepository.findByUserId(userId).map(CalendarCredentials::from);
     }
 
+    // 요약 컬럼만 읽는다 — 체크인 경로에서도 불리므로 토큰 복호화에 기대지 않는다
+    @SuppressWarnings("unchecked")
     public Map<String, Object> readSummary(Long userId) {
-        return connectionRepository.findByUserId(userId)
-                .map(c -> c.getLatestSummary() == null ? Map.<String, Object>of() : new HashMap<>(c.getLatestSummary()))
+        return connectionRepository.findSummaryByUserId(userId).stream().findFirst()
+                .filter(Map.class::isInstance)
+                .map(s -> (Map<String, Object>) new HashMap<>((Map<String, Object>) s))
                 .orElseGet(Map::of);
     }
 

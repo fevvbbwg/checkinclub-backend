@@ -11,6 +11,16 @@ import java.util.*;
 public interface CalendarScheduleRepository extends JpaRepository<CalendarSchedule, Long> {
     List<CalendarSchedule> findByActionGoalIdOrderByStartsAtAsc(Long goalId);
     List<CalendarSchedule> findByActionId(Long actionId);
+    @Query("select s from CalendarSchedule s where s.calendarId is not null and s.desiredPresent = true "
+            + "and s.status = com.checkinclub.checkinclub_back.domain.personal.calendar.enums.CalendarScheduleStatus.SYNCED "
+            + "and s.startsAt >= :start and s.startsAt < :end")
+    List<CalendarSchedule> findSyncedStartingBetween(@Param("start") Instant start, @Param("end") Instant end);
+    @Query("select s from CalendarSchedule s where s.action.user.id = :userId and s.desiredPresent = true "
+            + "and s.status <> com.checkinclub.checkinclub_back.domain.personal.calendar.enums.CalendarScheduleStatus.CANCELLED "
+            + "and s.action.status = com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionStatus.ACTIVE "
+            + "and s.startsAt >= :start and s.startsAt < :end order by s.startsAt asc")
+    List<CalendarSchedule> findActiveForUserBetween(@Param("userId") Long userId,
+            @Param("start") Instant start, @Param("end") Instant end);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from CalendarSchedule s where s.id = :id")
     Optional<CalendarSchedule> findForUpdate(@Param("id") Long id);

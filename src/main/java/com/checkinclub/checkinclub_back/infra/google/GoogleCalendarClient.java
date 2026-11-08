@@ -14,6 +14,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -61,9 +62,11 @@ public class GoogleCalendarClient {
             for (JsonNode item : calendar.path("busy")) {
                 String start = item.path("start").asText(null);
                 String end = item.path("end").asText(null);
-                if (start == null || end == null || !Instant.parse(end).isAfter(Instant.parse(start))) {
+                if (start == null || end == null || Instant.parse(end).isBefore(Instant.parse(start))) {
                     throw new IllegalStateException("Google freeBusy 시간 구간이 올바르지 않습니다.");
                 }
+                // 길이 0인 일정(시작 = 종료)은 바쁜 시간이 아니므로 건너뛴다
+                if (Instant.parse(end).equals(Instant.parse(start))) continue;
                 intervals.add(new BusyInterval(Instant.parse(start), Instant.parse(end)));
             }
         }
@@ -82,15 +85,16 @@ public class GoogleCalendarClient {
     }
 
     public void upsertEvent(String accessToken, String calendarId, String eventId,
-                            String title, Instant start, Instant end, Long scheduleId) {
-        Map<String, Object> event = Map.of(
+                            String title, Instant start, Instant end, Long scheduleId, String colorId) {
+        Map<String, Object> event = new HashMap<>(Map.of(
                 "id", eventId,
                 "summary", title,
                 "status", "confirmed",
                 "start", Map.of("dateTime", start.toString(), "timeZone", "Asia/Seoul"),
                 "end", Map.of("dateTime", end.toString(), "timeZone", "Asia/Seoul"),
                 "extendedProperties", Map.of("private", Map.of("checkinclubScheduleId", scheduleId.toString()))
-        );
+        ));
+        if (colorId != null) event.put("colorId", colorId);
         String eventsUri = eventsUri(calendarId);
         try {
             webClient.post().uri(eventsUri).headers(headers -> headers.setBearerAuth(accessToken))

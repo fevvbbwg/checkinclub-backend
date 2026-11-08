@@ -1,5 +1,6 @@
 package com.checkinclub.checkinclub_back.domain.personal.checkin.service;
 
+import com.checkinclub.checkinclub_back.domain.personal.calendar.service.CalendarScheduleService;
 import com.checkinclub.checkinclub_back.domain.exp.ExpGainResult;
 import com.checkinclub.checkinclub_back.domain.exp.ExpService;
 import com.checkinclub.checkinclub_back.domain.exp.ExpSource;
@@ -62,6 +63,7 @@ public class CheckInService {
     private final CrewDirectory crewDirectory;
     private final NotificationCommandService notificationCommandService;
     private final ExpService expService;
+    private final CalendarScheduleService calendarScheduleService;
 
     public CheckInResponse doCheckIn(Long taskId, Long userId, CheckInRequest request, MultipartFile image) {
         DailyCheckinTask task = dailyCheckinTaskService.getTask(taskId);
@@ -120,7 +122,9 @@ public class CheckInService {
         ExpGainResult expResult = expService.gainExp(user, 10, ExpSource.DAILY_CHECK_IN);
 
         notifyCrewMembers(user, action.getGoal().getCrewId());
-        long remainingToday = countRemainingToday(user, task);
+        calendarScheduleService.markCheckedIn(action.getId(), task.getTaskDate());
+        boolean paceDown = calendarScheduleService.isHeavyDay(userId, task.getTaskDate());
+        long remainingToday = countRemainingToday(user, task, paceDown);
         notifyRemainingToday(user, task, remainingToday);
 
         log.info("체크인 완료: {} -> {}일 연속, 현재 차량 레벨: {}", action.getTitle(), action.getCurrentStreak(), user.getVehicleLevel());
@@ -140,14 +144,19 @@ public class CheckInService {
                 .newVehicleLevel(expResult.getNewVehicleLevel())
                 .newVehicleName(expResult.getNewVehicleName())
                 .remainingTodayTasks((int) remainingToday)
+                .paceDown(paceDown)
                 .build();
     }
 
     // 오늘 남은 할 일 — 0 이면 앱이 '오늘 몫 완주' 축하를 크게 띄운다
-    private long countRemainingToday(User user, DailyCheckinTask justDone) {
+    // 캘린더가 꽉 찬 날엔 워밍업(첫 단계)만 오늘 몫으로 센다
+    private long countRemainingToday(User user, DailyCheckinTask justDone, boolean paceDown) {
         return dailyCheckinTaskRepository
                 .findByUserIdAndTaskDateOrderByCreatedAtAsc(user.getId(), justDone.getTaskDate())
-                .stream().filter(t -> !t.isCompleted()).count();
+                .stream()
+                .filter(t -> !t.isCompleted())
+                .filter(t -> !paceDown || Integer.valueOf(1).equals(t.getAction().getSequenceOrder()))
+                .count();
     }
 
     private void validateCrewInProgress(DailyCheckinTask task) {

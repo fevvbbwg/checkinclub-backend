@@ -21,7 +21,7 @@ class CalendarExportSchedulerTest {
     CalendarCredentials credentials = new CalendarCredentials(1L, "v1", "v1", "dummy", true, true,
             "app-calendar", CalendarConnectionStatus.ACTIVE, null);
     CalendarScheduleService.ExportJob job = new CalendarScheduleService.ExportJob(5L, 1L, "v1", null,
-            "cic12345", "Action", Instant.now().plusSeconds(3600), Instant.now().plusSeconds(5400), true, 1, "lease");
+            "cic12345", "Action", Instant.now().plusSeconds(3600), Instant.now().plusSeconds(5400), true, 1, "lease", null);
 
     @BeforeEach void setup() { worker = new CalendarExportScheduler(schedules, persistence, oauth, calendar); }
 
@@ -30,7 +30,7 @@ class CalendarExportSchedulerTest {
         when(oauth.refreshAccessToken("dummy")).thenReturn(new GoogleOAuthClient.GoogleTokenResponse("access", 3600L, null, "Bearer", null));
         when(calendar.getBusyIntervals("access", job.start(), job.end())).thenReturn(List.of());
         worker.export(job);
-        verify(calendar).upsertEvent("access", "app-calendar", job.eventId(), "Action", job.start(), job.end(), 5L);
+        verify(calendar).upsertEvent("access", "app-calendar", job.eventId(), "Action", job.start(), job.end(), 5L, null);
         verify(schedules).complete(job, "app-calendar", null, false);
         verify(persistence).releaseExport(credentials);
     }

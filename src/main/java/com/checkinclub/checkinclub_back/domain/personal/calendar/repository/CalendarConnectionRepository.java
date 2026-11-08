@@ -16,6 +16,9 @@ public interface CalendarConnectionRepository extends JpaRepository<CalendarConn
 
     Optional<CalendarConnection> findByUserId(Long userId);
 
+    @Query("select c.latestSummary from CalendarConnection c where c.user.id = :userId")
+    List<Object> findSummaryByUserId(@Param("userId") Long userId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from CalendarConnection c join fetch c.user where c.user.id = :userId")
     Optional<CalendarConnection> findForUpdate(@Param("userId") Long userId);

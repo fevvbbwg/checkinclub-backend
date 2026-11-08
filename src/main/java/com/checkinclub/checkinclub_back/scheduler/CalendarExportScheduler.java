@@ -8,6 +8,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
+
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -25,6 +27,12 @@ public class CalendarExportScheduler {
         }
     }
 
+    @Scheduled(cron = "0 40 23 * * *", zone = "Asia/Seoul")
+    public void markMissedToday() {
+        int count = scheduleService.markMissed(LocalDate.now(CalendarSummarizer.SEOUL));
+        if (count > 0) log.info("놓친 캘린더 일정 {}건 표시 요청", count);
+    }
+
     public void export(CalendarScheduleService.ExportJob job) {
         CalendarCredentials credentials = null;
         String calendarId = job.calendarId();
@@ -39,9 +47,10 @@ public class CalendarExportScheduler {
             if (!job.desiredPresent()) {
                 if (calendarId != null) calendarClient.deleteEvent(accessToken, calendarId, job.eventId());
             } else {
-                boolean conflict = scheduleService.hasInternalConflict(job)
+                // 결과 표시(완료·놓침)만 바꾸는 갱신은 이미 지난 자리라 겹침을 다시 보지 않는다
+                boolean conflict = job.colorId() == null && (scheduleService.hasInternalConflict(job)
                         || calendarClient.getBusyIntervals(accessToken, job.start(), job.end()).stream()
-                        .anyMatch(b -> b.start().isBefore(job.end()) && b.end().isAfter(job.start()));
+                        .anyMatch(b -> b.start().isBefore(job.end()) && b.end().isAfter(job.start())));
                 if (conflict) {
                     scheduleService.complete(job, calendarId, "Google 개인 일정과 겹칩니다. 실행 시간을 다시 설계해주세요.", false);
                     return;
@@ -53,7 +62,7 @@ public class CalendarExportScheduler {
                 }
                 scheduleService.bindCalendar(job, calendarId);
                 calendarClient.upsertEvent(accessToken, calendarId, job.eventId(),
-                        job.title(), job.start(), job.end(), job.id());
+                        job.title(), job.start(), job.end(), job.id(), job.colorId());
             }
             scheduleService.complete(job, calendarId, null, false);
         } catch (GoogleOAuthClient.GoogleOAuthException e) {
