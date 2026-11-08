@@ -64,6 +64,17 @@ public class UserContext extends BaseEntity {
     private Integer version = 1;       //  <- 설문 업데이트 횟수
 
     // ── AI 프롬프트용 요약 생성 ──
+    /** 설문 답을 사람이 읽는 말로. 자유 입력(extraNote)은 넣지 않는다 */
+    public java.util.List<String> toStatedFacts() {
+        java.util.List<String> facts = new java.util.ArrayList<>();
+        if (lifestyle != null) facts.add(translateLifestyle());
+        if (availableTime != null) facts.add("하루 " + translateAvailableTime());
+        if (hardTime != null) facts.add("힘든 시간대 " + translateHardTime());
+        if (experienceLevel != null) facts.add("경험 " + translateExperience());
+        if (pastAttempt != null) facts.add("과거 시도 " + translatePastAttempt());
+        return facts;
+    }
+
     public String toPromptSummary() {
         StringBuilder sb = new StringBuilder();
         sb.append("사용자 상황:\n");

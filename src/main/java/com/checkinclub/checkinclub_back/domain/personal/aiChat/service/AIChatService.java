@@ -1,14 +1,17 @@
 package com.checkinclub.checkinclub_back.domain.personal.aiChat.service;
 import com.fasterxml.jackson.core.type.TypeReference;
 
+import com.checkinclub.checkinclub_back.domain.ai.brain.BrainFacade;
+import com.checkinclub.checkinclub_back.domain.ai.brain.BrainPurpose;
+import com.checkinclub.checkinclub_back.domain.ai.brain.ContextBundle;
 import com.checkinclub.checkinclub_back.domain.personal.aiChat.dto.AIChatResponse;
+import com.checkinclub.checkinclub_back.domain.personal.aiChat.dto.ChatEvidenceDto;
 import com.checkinclub.checkinclub_back.domain.personal.aiChat.dto.AIChatSessionResponse;
 import com.checkinclub.checkinclub_back.domain.personal.aiChat.dto.ChatMessageDto;
 import com.checkinclub.checkinclub_back.domain.personal.aiChat.entity.AIChatMessage;
 import com.checkinclub.checkinclub_back.domain.personal.aiChat.entity.AIChatSession;
 import com.checkinclub.checkinclub_back.domain.personal.aiChat.repository.AIChatMessageRepository;
 import com.checkinclub.checkinclub_back.domain.personal.aiChat.repository.AIChatSessionRepository;
-import com.checkinclub.checkinclub_back.domain.personal.dashboard.dto.PatternDto;
 import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
@@ -31,6 +34,7 @@ public class AIChatService {
     private final AIChatSessionRepository sessionRepository;
     private final AIChatMessageRepository messageRepository;
     private final AIChatContextService contextService;
+    private final BrainFacade brainFacade;
     private final AIChatPromptService promptService;
     private final AiService aiService;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -101,7 +105,7 @@ public class AIChatService {
                 .build();
         messageRepository.save(userMsg);
 
-        PatternDto pattern = contextService.getPattern(userId);
+        ContextBundle context = brainFacade.recall(BrainPurpose.CHAT, userId, message);
         List<Goal> goals = contextService.getActiveGoals(userId);
 
         List<AIChatMessage> recent = new ArrayList<>(
@@ -112,7 +116,7 @@ public class AIChatService {
                 .toList();
 
         String prompt = promptService.buildChatPrompt(
-                user, message, pattern, goals, recentMessages
+                user, message, context, goals, recentMessages
         );
 
         String aiRaw = aiService.callAi(prompt);
@@ -167,6 +171,7 @@ public class AIChatService {
                         .quickReplies(quickReplies)
                         .createdAt(aiMsg.getCreatedAt())
                         .build())
+                .evidence(context.lines().stream().map(ChatEvidenceDto::from).toList())
                 .build();
     }
     private List<String> parseQuickReplies(String quickRepliesJson) {

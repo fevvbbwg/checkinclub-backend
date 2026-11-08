@@ -1,0 +1,56 @@
+package com.checkinclub.checkinclub_back.domain.ai.brain;
+
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+/**
+ * 목적별로 어떤 맥락을 쓰는지 정한다.
+ * ALWAYS 는 항상, RELEVANT 는 질문과 관련 있을 때 우선, 표에 없으면 쓰지 않는다.
+ */
+public class ContextPlanner {
+
+    public enum Usage { ALWAYS, RELEVANT }
+
+    private static final Map<BrainPurpose, Map<ContextTopic, Usage>> PLAN = new EnumMap<>(BrainPurpose.class);
+
+    static {
+        Map<ContextTopic, Usage> chat = new EnumMap<>(ContextTopic.class);
+        chat.put(ContextTopic.TODAY_TASKS, Usage.ALWAYS);
+        chat.put(ContextTopic.SURVEY, Usage.RELEVANT);
+        chat.put(ContextTopic.STREAK, Usage.RELEVANT);
+        chat.put(ContextTopic.CALENDAR, Usage.RELEVANT);
+        chat.put(ContextTopic.TIME_PATTERN, Usage.RELEVANT);
+        chat.put(ContextTopic.WEEKDAY, Usage.RELEVANT);
+        chat.put(ContextTopic.MOMENTUM, Usage.RELEVANT);
+        chat.put(ContextTopic.TASK_TYPE, Usage.RELEVANT);
+        PLAN.put(BrainPurpose.CHAT, chat);
+    }
+
+    // 질문에 이런 말이 있으면 그 주제가 관련 있다고 본다
+    private static final Map<ContextTopic, Pattern> KEYWORDS = new EnumMap<>(ContextTopic.class);
+
+    static {
+        KEYWORDS.put(ContextTopic.SURVEY, Pattern.compile("나한테|나에게|맞는|추천|계획|어떻게|방법|루틴"));
+        KEYWORDS.put(ContextTopic.STREAK, Pattern.compile("연속|스트릭|꾸준|며칠"));
+        KEYWORDS.put(ContextTopic.CALENDAR, Pattern.compile("오늘|바빠|바쁜|일정|시간 ?없|여유"));
+        KEYWORDS.put(ContextTopic.TIME_PATTERN, Pattern.compile("언제|몇 ?시|아침|오전|점심|오후|저녁|밤|새벽|시간대"));
+        KEYWORDS.put(ContextTopic.WEEKDAY, Pattern.compile("요일|주말|평일|월요일|화요일|수요일|목요일|금요일|토요일|일요일"));
+        KEYWORDS.put(ContextTopic.MOMENTUM, Pattern.compile("요즘|최근|잘하고|못하|안 ?되|힘들|포기|슬럼프|어때|분석|완수율"));
+        KEYWORDS.put(ContextTopic.TASK_TYPE, Pattern.compile("측정|기록|실행|종류"));
+    }
+
+    public Map<ContextTopic, Usage> plan(BrainPurpose purpose) {
+        return PLAN.getOrDefault(purpose, Map.of());
+    }
+
+    public boolean mentions(String question, ContextTopic topic) {
+        Pattern pattern = KEYWORDS.get(topic);
+        return question != null && pattern != null && pattern.matcher(question).find();
+    }
+
+    public List<ContextTopic> topicsFor(BrainPurpose purpose) {
+        return List.copyOf(plan(purpose).keySet());
+    }
+}
