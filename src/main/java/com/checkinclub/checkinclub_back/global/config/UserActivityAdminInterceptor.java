@@ -65,8 +65,6 @@ public class UserActivityAdminInterceptor implements HandlerInterceptor {
 
         if (path.matches(".*/api/user/reports(?:/.*)?")) return "사용자 신고 접수";
         if (path.matches(".*/api/user/data-requests(?:/.*)?")) return "회원 데이터 요청 접수";
-        if (path.matches(".*/api/profile/checkin(?:/.*)?")) return "프로필 체크인";
-        if (path.matches(".*/api/profile/add-xp(?:/.*)?")) return "회원 경험치 변경";
         if (path.matches(".*/users/context(?:/.*)?")) return "회원 설정 변경";
         if (path.matches(".*/users/me/push-token(?:/.*)?")) return "푸시 수신 설정 변경";
 
