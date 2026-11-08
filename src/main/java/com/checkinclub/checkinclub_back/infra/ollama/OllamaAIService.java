@@ -1,26 +1,33 @@
 package com.checkinclub.checkinclub_back.infra.ollama;
 
 import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
+import com.checkinclub.checkinclub_back.infra.ai.client.CloudLlmClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 
+import com.checkinclub.checkinclub_back.domain.port.LlmPort;
+
 import java.util.List;
 import java.util.Map;
 
 @Service
 @Slf4j
-public class OllamaAIService {
+@RequiredArgsConstructor
+public class OllamaAIService implements LlmPort {
 
     @Value("${ollama.api.url}")
     private String apiUrl;
 
     @Value("${ollama.model}")
     private String model;
+
+    private final CloudLlmClient cloudLlmClient;
 
     private final WebClient webClient = WebClient.create();
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -30,7 +37,17 @@ public class OllamaAIService {
         return send(buildBody(prompt, false));
     }
 
+    // JSON 작업은 외부 모델(티그리스, Groq) 우선, 실패하거나 응답이 잘리면 로컬 모델로 폴백
     public String callAiJson(String prompt) {
+        try {
+            return cloudLlmClient.chatJson(prompt, 0.2);
+        } catch (Exception e) {
+            log.warn("외부 모델 JSON 호출 실패, 로컬 모델로 폴백합니다: {}", e.getMessage());
+            return callLocalJson(prompt);
+        }
+    }
+
+    private String callLocalJson(String prompt) {
         return send(buildBody(prompt, true));
     }
 
@@ -281,7 +298,7 @@ public class OllamaAIService {
         return callAiJson(prompt);
     }
 
-    // 액션 후보 3세트 생성
+    // 액션 후보 3세트 생성 (티그리스 우선. Groq은 JSON 상한에서 잘리면 실패 처리되어 로컬 모델로 폴백)
     public String generateMultipleActionSets(String goalTitle, String goalType, String typeDataJson, String userContext) {
         String prompt = String.format("""
             사용자의 목표를 달성하기 위한 '레이싱 코스' 후보 3가지를 설계해주세요.
@@ -424,7 +441,7 @@ public class OllamaAIService {
                 extraNote != null ? extraNote : "없음"
         );
 
-        return callAi(prompt);
+        return callAiJson(prompt);
     }
 
     public String analyzeUserPattern(String userContext) {

@@ -25,7 +25,7 @@ import com.checkinclub.checkinclub_back.domain.personal.userContext.dto.request.
 import com.checkinclub.checkinclub_back.domain.personal.userContext.service.UserContextService;
 import com.checkinclub.checkinclub_back.global.exception.BusinessException;
 import com.checkinclub.checkinclub_back.global.exception.ErrorCode;
-import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
+import com.checkinclub.checkinclub_back.domain.port.LlmPort;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.ActionResponse;
 import com.checkinclub.checkinclub_back.domain.personal.action.service.ActionService;
 import com.checkinclub.checkinclub_back.domain.personal.calendar.service.CalendarScheduleService;
@@ -52,7 +52,7 @@ public class GoalService {
 
     private final GoalRepository goalRepository;
     private final UserRepository userRepository;
-    private final OllamaAIService aiService;
+    private final LlmPort aiService;
     private final UserContextService userContextService;
     private final AIDesignHistoryService aiDesignHistoryService;
     private final DailyCheckinTaskRepository dailyCheckinTaskRepository;

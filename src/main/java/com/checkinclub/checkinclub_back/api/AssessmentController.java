@@ -3,7 +3,7 @@ package com.checkinclub.checkinclub_back.api;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.request.AssessmentRequest;
 import com.checkinclub.checkinclub_back.domain.personal.action.dto.response.GoalAssessmentResponse;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
-import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
+import com.checkinclub.checkinclub_back.domain.port.LlmPort;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +21,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AssessmentController {
 
-    private final OllamaAIService aiService;
+    private final LlmPort aiService;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @PostMapping

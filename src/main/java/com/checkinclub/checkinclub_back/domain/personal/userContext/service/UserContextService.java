@@ -11,7 +11,7 @@ import com.checkinclub.checkinclub_back.domain.personal.userContext.dto.request.
 import com.checkinclub.checkinclub_back.domain.personal.userContext.dto.response.UserContextResponse;
 import com.checkinclub.checkinclub_back.domain.personal.userContext.entity.UserContext;
 import com.checkinclub.checkinclub_back.domain.personal.userContext.repository.UserContextRepository;
-import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
+import com.checkinclub.checkinclub_back.domain.port.LlmPort;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +29,7 @@ public class UserContextService {
 
     private final UserContextRepository userContextRepository;
     private final UserRepository userRepository;
-    private final OllamaAIService ollamaAIService;
+    private final LlmPort ollamaAIService;
     private final CalendarSyncService calendarSyncService;
     private final CalendarPromptFormatter calendarPromptFormatter;
     private final ObjectMapper objectMapper = new ObjectMapper();

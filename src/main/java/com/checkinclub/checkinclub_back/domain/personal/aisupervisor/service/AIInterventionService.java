@@ -16,7 +16,7 @@ import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus;
 import com.checkinclub.checkinclub_back.domain.personal.goal.repository.GoalRepository;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
-import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
+import com.checkinclub.checkinclub_back.domain.port.LlmPort;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -45,7 +45,7 @@ public class AIInterventionService {
     private final ActionRepository actionRepository;
     private final AIInterventionRepository interventionRepository;
     private final AIRecommendationRepository recommendationRepository;
-    private final OllamaAIService ollamaAIService;
+    private final LlmPort ollamaAIService;
     private final AIDesignHistoryService aiDesignHistoryService;
     private final NotificationCommandService notificationCommandService;
     private final ObjectMapper objectMapper = new ObjectMapper();

@@ -13,14 +13,17 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Groq Chat Completions 호출부. 대화형 응답(AiService)과 JSON 작업(OllamaAIService)이 함께 쓴다.
+ * Groq Chat Completions 호출부. CloudLlmClient가 티그리스 다음 순서로 쓴다.
  */
 @Component
 @Slf4j
 public class GroqClient {
 
-    // 무료 티어는 분당 출력 토큰이 1000개라 이보다 크게 잡으면 요청 자체가 거절된다.
-    private static final int MAX_TOKENS = 1024;
+    // 무료 티어는 분당 출력 토큰이 1000개이고, 요청마다 max_tokens만큼 한도를 먼저 차감한다.
+    // 그래서 상한이 낮을수록 분당 호출 가능 횟수가 늘어난다.
+    private static final int CHAT_MAX_TOKENS = 1024;
+    // JSON 응답은 실측 최대 약 600토큰 (액션 생성)
+    private static final int JSON_MAX_TOKENS = 700;
 
     @Value("${groq.api.key}")
     private String apiKey;
@@ -45,7 +48,7 @@ public class GroqClient {
         requestBody.put("model", model);
         requestBody.put("messages", List.of(Map.of("role", "user", "content", prompt)));
         requestBody.put("temperature", temperature);
-        requestBody.put("max_tokens", MAX_TOKENS);
+        requestBody.put("max_tokens", jsonMode ? JSON_MAX_TOKENS : CHAT_MAX_TOKENS);
         if (jsonMode) {
             requestBody.put("response_format", Map.of("type", "json_object"));
         }
@@ -79,7 +82,7 @@ public class GroqClient {
     }
 
     // 추론형 모델이 붙이는 <think> 블록과 코드펜스를 제거한다.
-    private String clean(String text) {
+    static String clean(String text) {
         return text.replaceAll("(?s)<think>.*?</think>", "")
                 .replaceAll("```[a-zA-Z]*", "")
                 .replaceAll("```", "")

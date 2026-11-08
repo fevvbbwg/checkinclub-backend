@@ -17,7 +17,7 @@ import com.checkinclub.checkinclub_back.domain.personal.goal.repository.GoalRepo
 import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalService;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
-import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
+import com.checkinclub.checkinclub_back.domain.port.LlmPort;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.openid.connect.sdk.assurance.evidences.VerificationMethod;
 import lombok.RequiredArgsConstructor;
@@ -42,7 +42,7 @@ public class AIRecommendationService {
     private final AIRecommendationRepository recommendationRepository;
     private final GoalService goalService;
     private final ObjectMapper objectMapper;
-    private final OllamaAIService aiService;
+    private final LlmPort aiService;
 
     // 대기 중인 추천 목록 조회
     @Transactional(readOnly = true)

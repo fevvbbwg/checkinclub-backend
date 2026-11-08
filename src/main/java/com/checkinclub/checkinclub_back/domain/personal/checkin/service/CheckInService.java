@@ -30,7 +30,7 @@ import com.checkinclub.checkinclub_back.domain.social.CrewMember.repository.Crew
 import com.checkinclub.checkinclub_back.domain.social.crew.entity.Crew;
 import com.checkinclub.checkinclub_back.domain.social.crew.enums.CrewStatus;
 import com.checkinclub.checkinclub_back.domain.test.MinioService;
-import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
+import com.checkinclub.checkinclub_back.domain.port.LlmPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -60,7 +60,7 @@ public class CheckInService {
     private final DailyCheckinTaskService dailyCheckinTaskService;
     private final UserRepository userRepository;
     private final GoalProgressService goalProgressService;
-    private final OllamaAIService aiService;
+    private final LlmPort aiService;
     private final MinioService minioService;
     private final CrewMemberRepository crewMemberRepository;
     private final NotificationCommandService notificationCommandService;

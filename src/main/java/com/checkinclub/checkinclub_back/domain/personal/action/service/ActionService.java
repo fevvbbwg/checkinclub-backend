@@ -18,7 +18,7 @@ import com.checkinclub.checkinclub_back.domain.personal.checkin.dto.response.Che
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.CheckInRepository;
 import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
 import com.checkinclub.checkinclub_back.domain.personal.goal.repository.GoalRepository;
-import com.checkinclub.checkinclub_back.infra.ollama.OllamaAIService;
+import com.checkinclub.checkinclub_back.domain.port.LlmPort;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -54,7 +54,7 @@ public class ActionService {
     private final CheckInRepository checkInRepository;
     private final com.checkinclub.checkinclub_back.domain.personal.checkin.repository.DailyCheckinTaskRepository dailyCheckinTaskRepository;
     private final ObjectMapper objectMapper;
-    private final OllamaAIService aiService;
+    private final LlmPort aiService;
     private final com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService notificationCommandService;
     private final UserContextService userContextService;
     private final CalendarScheduleService calendarScheduleService;
