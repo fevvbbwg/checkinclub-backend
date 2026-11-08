@@ -21,6 +21,18 @@ public enum VehicleLevel {
     private final String vehicleName;
     private final int requiredExp;
 
+    public static final int MAX_LEVEL = 10;
+
+    /** 다음 단계. 가장 높은 단계면 null */
+    public VehicleLevel next() {
+        VehicleLevel[] levels = values();
+        return ordinal() + 1 < levels.length ? levels[ordinal() + 1] : null;
+    }
+
+    public static VehicleLevel getLevelByExp(Integer exp) {
+        return getLevelByExp(exp == null ? 0 : exp.intValue());
+    }
+
     public static VehicleLevel getLevelByExp(int exp) {
         VehicleLevel result = LEVEL_1;
         for (VehicleLevel vehicleLevel : values()) {

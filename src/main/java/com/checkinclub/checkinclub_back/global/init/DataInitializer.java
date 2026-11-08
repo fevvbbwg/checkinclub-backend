@@ -33,6 +33,7 @@ import com.checkinclub.checkinclub_back.domain.social.crew.enums.CrewStatus;
 import com.checkinclub.checkinclub_back.domain.social.crew.enums.CrewType;
 import com.checkinclub.checkinclub_back.domain.social.crew.repository.CrewRepository;
 import jakarta.annotation.PostConstruct;
+import com.checkinclub.checkinclub_back.domain.vehicle.VehicleLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -89,14 +90,14 @@ public class DataInitializer {
         log.info("[DataInitializer] ===== 시나리오 시드 데이터 생성 시작 =====");
 
         // ── 사용자 8명 생성 ──────────────────────────────────────
-        User u1 = createUser("godlife_racer","갓생레이서",      "godlife@test.com", "01011111111", 15, "sport racer",  "https://i.pravatar.cc/240?img=12");
-        User u2 = createUser("lee_jiwon",   "작심삼일졸업생",  "jiwon@test.com",   "01022222222",  8, "cruiser",      "https://i.pravatar.cc/240?img=5");
-        User u3 = createUser("park_seoyeon","이불밖은위험해",  "seoyeon@test.com", "01033333333",  3, "starter cart", "https://i.pravatar.cc/240?img=49");
-        User u4 = createUser("han_doyun",   "번아웃피트인",    "doyun@test.com",   "01044444444",  6, "city bike",    "https://i.pravatar.cc/240?img=33");
-        User u5 = createUser("choi_junhyuk","토익만렙가즈아",  "junhyuk@test.com", "01055555555", 12, "turbo racer",  "https://i.pravatar.cc/240?img=15");
-        User u6 = createUser("jung_sua",    "단어암기탈주범",  "sua@test.com",     "01066666666",  5, "cruiser",      "https://i.pravatar.cc/240?img=47");
-        User u7 = createUser("oh_chaerin",  "리스닝귀호강",    "chaerin@test.com", "01077777777",  7, "city bike",    "https://i.pravatar.cc/240?img=44");
-        User u8 = createUser("yun_jaeho",   "배포완료세리머니","jaeho@test.com",   "01088888888", 20, "pro racer",    "https://i.pravatar.cc/240?img=68");
+        User u1 = createUser("godlife_racer","갓생레이서",      "godlife@test.com", "01011111111", "https://i.pravatar.cc/240?img=12");
+        User u2 = createUser("lee_jiwon",   "작심삼일졸업생",  "jiwon@test.com",   "01022222222",  "https://i.pravatar.cc/240?img=5");
+        User u3 = createUser("park_seoyeon","이불밖은위험해",  "seoyeon@test.com", "01033333333",  "https://i.pravatar.cc/240?img=49");
+        User u4 = createUser("han_doyun",   "번아웃피트인",    "doyun@test.com",   "01044444444",  "https://i.pravatar.cc/240?img=33");
+        User u5 = createUser("choi_junhyuk","토익만렙가즈아",  "junhyuk@test.com", "01055555555", "https://i.pravatar.cc/240?img=15");
+        User u6 = createUser("jung_sua",    "단어암기탈주범",  "sua@test.com",     "01066666666",  "https://i.pravatar.cc/240?img=47");
+        User u7 = createUser("oh_chaerin",  "리스닝귀호강",    "chaerin@test.com", "01077777777",  "https://i.pravatar.cc/240?img=44");
+        User u8 = createUser("yun_jaeho",   "배포완료세리머니","jaeho@test.com",   "01088888888", "https://i.pravatar.cc/240?img=68");
 
         // ── 크루 3개 생성 ─────────────────────────────────────────
         // 크루1: 30일 다이어트 레이스 — 진행 중, 20일 경과
@@ -572,7 +573,11 @@ public class DataInitializer {
 
     // ── 사용자 생성 ───────────────────────────────────────────────
     private User createUser(String username, String nickname, String email,
-                            String phone, int vehicleLevel, String vehicleName, String profileImageUrl) {
+                            String phone, String profileImageUrl) {
+        // 시드 계정은 EXP 0 에서 시작하므로 차량도 표의 첫 단계로 맞춘다
+        VehicleLevel startLevel = VehicleLevel.getLevelByExp(0);
+        int vehicleLevel = startLevel.getLevel();
+        String vehicleName = startLevel.getVehicleName();
         User user = userRepository.save(User.builder()
                 .username(username)
                 .passwordHash(passwordEncoder.encode(localSeedPassword))

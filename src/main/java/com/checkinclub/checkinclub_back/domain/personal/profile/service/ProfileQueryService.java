@@ -12,6 +12,7 @@ import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
 import com.checkinclub.checkinclub_back.domain.port.CrewDirectory;
 import com.checkinclub.checkinclub_back.domain.port.CrewMembership;
+import com.checkinclub.checkinclub_back.domain.vehicle.VehicleLevel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -80,7 +81,10 @@ public class ProfileQueryService {
 
         int streak = safeInt(user.getCurrentStreak());
         long totalDist = safeLong(user.getTotalDistance());
-        int vehicleLvl = Math.max(safeInt(user.getVehicleLevel()), 1);
+        int exp = safeInt(user.getExp());
+        VehicleLevel level = VehicleLevel.getLevelByExp(exp);
+        VehicleLevel nextLevel = level.next();
+        int vehicleLvl = level.getLevel();
 
         List<ProfileStatItemResponse> stats = List.of(
                 new ProfileStatItemResponse(String.valueOf(streak), "연속 출석"),
@@ -102,8 +106,9 @@ public class ProfileQueryService {
                 .currentStreak(streak)
                 .longestStreak(safeInt(user.getLongestStreak()))
                 .energy(safeInt(user.getEnergy()))
-                .currentXp((int) totalDist)
-                .maxXp(vehicleLvl * 1000)
+                // 누적 EXP 와 다음 단계 기준 EXP. 가장 높은 단계면 둘이 같다
+                .currentXp(exp)
+                .maxXp(nextLevel != null ? nextLevel.getRequiredExp() : exp)
                 .completedCheckinsCount(completedCheckinsCount)
                 .activeGoalsCount(activeGoalsCount)
                 .completedGoalsCount(completedGoalsCount)

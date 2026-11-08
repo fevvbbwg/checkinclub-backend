@@ -16,6 +16,7 @@ import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
 import com.checkinclub.checkinclub_back.global.security.CustomUserDetails;
 import com.checkinclub.checkinclub_back.global.security.JwtTokenProvider;
+import com.checkinclub.checkinclub_back.domain.vehicle.VehicleLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -220,6 +221,11 @@ public class UserService {
         if (nextExp < 0 || nextPt < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "보정 후 잔액은 0보다 작을 수 없습니다.");
         if (reason == null || reason.isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "보정 사유를 입력하세요.");
         user.setExp(nextExp); user.setPt(nextPt);
+        // 레벨은 EXP 표로만 정한다. 보정으로 단계가 바뀌면 함께 맞춘다
+        VehicleLevel level = VehicleLevel.getLevelByExp(nextExp);
+        if (user.getVehicleLevel() == null || user.getVehicleLevel() != level.getLevel()) {
+            user.updateVehicleInfo(level.getLevel(), level.getVehicleName());
+        }
         String actor = currentAdminName();
         String detail = "EXP " + (expDelta == null ? 0 : expDelta) + ", PT " + (ptDelta == null ? 0 : ptDelta) + " · " + reason.trim();
         AdminConsoleRecord adjustment = new AdminConsoleRecord(); adjustment.setRecordType("POINT_ADJUSTMENT"); adjustment.setTitle(user.getNickname() + " 보상 조정"); adjustment.setContent(detail); adjustment.setStatus("COMPLETED"); adjustment.setActorName(actor); adjustment.setRelatedId(userId); adminRecordRepository.save(adjustment);

@@ -25,13 +25,18 @@ public class VehicleUpgradeService {
         // 1. 현재 누적 exp를 기준으로 마스터 데이터에서 적정 레벨을 계산 [cite: 93, 94]
         VehicleLevel newLevel = VehicleLevel.getLevelByExp(user.getExp());
 
-        // 2. 새로운 레벨이 현재 레벨보다 높지 않으면 업그레이드하지 않고 결과 반환 [cite: 95]
-        if (newLevel.getLevel() <= user.getVehicleLevel()) {
+        int storedLevel = user.getVehicleLevel() == null ? 0 : user.getVehicleLevel();
+
+        // 2. 저장된 레벨이 표보다 높거나 같으면 표에 맞추기만 하고 업그레이드로 치지 않는다
+        if (newLevel.getLevel() <= storedLevel) {
+            if (newLevel.getLevel() != storedLevel) {
+                user.updateVehicleInfo(newLevel.getLevel(), newLevel.getVehicleName());
+            }
             return VehicleUpgradeResult.notUpgraded(user.getVehicleLevel(), user.getVehicleName());
         }
 
         // 3. 레벨업 조건 충족 시: 기존 레벨 기록 후 유저 정보 업데이트
-        int oldLevel = user.getVehicleLevel();
+        int oldLevel = storedLevel;
         user.updateVehicleInfo(newLevel.getLevel(), newLevel.getVehicleName());
 
         // 4. 차량 업그레이드 이벤트 발행 (알림 시스템 등에서 구독 가능)
