@@ -15,11 +15,14 @@ public record MemoryResponse(
         String status,
         boolean pinned,
         LocalDate lastSeen,
+        LocalDate validUntil,
+        String userVerdict,
         Map<String, Object> evidence
 ) {
     public static MemoryResponse from(UserMemory m) {
         return new MemoryResponse(m.getId(), m.getGoalId(), m.getKind().name(), m.getStatement(),
                 m.getConfidence(), m.getSource().name(), m.getStatus().name(), m.isPinned(),
-                m.getLastSeen(), m.getEvidence());
+                m.getLastSeen(), m.getValidUntil(),
+                m.getUserVerdict() == null ? null : m.getUserVerdict().name(), m.getEvidence());
     }
 }

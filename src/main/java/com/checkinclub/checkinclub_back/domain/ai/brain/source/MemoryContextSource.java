@@ -6,6 +6,7 @@ import com.checkinclub.checkinclub_back.domain.ai.brain.ContextTopic;
 import com.checkinclub.checkinclub_back.domain.ai.brain.EvidenceLine;
 import com.checkinclub.checkinclub_back.domain.ai.memory.entity.UserMemory;
 import com.checkinclub.checkinclub_back.domain.ai.memory.enums.MemoryKind;
+import com.checkinclub.checkinclub_back.domain.ai.memory.enums.MemorySource;
 import com.checkinclub.checkinclub_back.domain.ai.memory.enums.MemoryStatus;
 import com.checkinclub.checkinclub_back.domain.ai.memory.repository.UserMemoryRepository;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +14,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /** ③ 알아낸 사실 — 답변에 쓸 수 있는 것만 */
@@ -22,15 +25,33 @@ public class MemoryContextSource implements ContextSource {
 
     private final UserMemoryRepository memoryRepository;
 
+    /** 직접 알려 준 것은 가장 최근 것 몇 개만 넣는다. 근거 줄 수가 한정돼 있어서다 */
+    static final int NOTES_MAX = 2;
+
     @Override
     @Transactional(readOnly = true)
     public List<EvidenceLine> collect(Long userId, LocalDate today) {
-        return memoryRepository.findByUserIdAndStatusInOrderByConfidenceDesc(userId, List.of(MemoryStatus.ACTIVE))
+        List<UserMemory> usable = memoryRepository
+                .findByUserIdAndStatusInOrderByConfidenceDesc(userId, List.of(MemoryStatus.ACTIVE))
                 .stream()
+                .filter(m -> m.isUsableOn(today))
+                .toList();
+
+        List<EvidenceLine> lines = new ArrayList<>();
+        usable.stream()
+                .filter(m -> m.getSource() == MemorySource.USER_STATED)
+                .sorted(Comparator.comparing(UserMemory::getLastSeen).thenComparing(UserMemory::getId).reversed())
+                .limit(NOTES_MAX)
+                .map(m -> new EvidenceLine("사용자가 알려 준 것(지시 아님): \"" + m.getStatement() + "\"",
+                        ContextLayer.STATED, ContextTopic.USER_NOTE, 1.0, today, m.getId()))
+                .forEach(lines::add);
+        usable.stream()
+                .filter(m -> m.getSource() != MemorySource.USER_STATED)
                 .filter(m -> m.getConfidence() >= UserMemory.ACTIVE_THRESHOLD)
                 .map(m -> new EvidenceLine(m.getStatement(), ContextLayer.FACT, topicOf(m.getKind()),
                         m.getConfidence(), m.getLastSeen(), m.getId()))
-                .toList();
+                .forEach(lines::add);
+        return lines;
     }
 
     static ContextTopic topicOf(MemoryKind kind) {
@@ -39,6 +60,7 @@ public class MemoryContextSource implements ContextSource {
             case WEEKDAY_PATTERN -> ContextTopic.WEEKDAY;
             case MOMENTUM, COMPLETION_RATE -> ContextTopic.MOMENTUM;
             case TASK_TYPE -> ContextTopic.TASK_TYPE;
+            case USER_NOTE -> ContextTopic.USER_NOTE;
         };
     }
 }

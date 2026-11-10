@@ -18,6 +18,7 @@ public class ContextPlanner {
     static {
         Map<ContextTopic, Usage> chat = new EnumMap<>(ContextTopic.class);
         chat.put(ContextTopic.TODAY_TASKS, Usage.ALWAYS);
+        chat.put(ContextTopic.USER_NOTE, Usage.ALWAYS);
         chat.put(ContextTopic.CONDITION, Usage.ALWAYS);
         chat.put(ContextTopic.SITUATION, Usage.ALWAYS);
         chat.put(ContextTopic.SURVEY, Usage.RELEVANT);
@@ -31,6 +32,7 @@ public class ContextPlanner {
 
         Map<ContextTopic, Usage> briefing = new EnumMap<>(ContextTopic.class);
         briefing.put(ContextTopic.CONDITION, Usage.ALWAYS);
+        briefing.put(ContextTopic.USER_NOTE, Usage.ALWAYS);
         briefing.put(ContextTopic.SITUATION, Usage.ALWAYS);
         briefing.put(ContextTopic.TODAY_TASKS, Usage.ALWAYS);
         briefing.put(ContextTopic.CALENDAR, Usage.ALWAYS);

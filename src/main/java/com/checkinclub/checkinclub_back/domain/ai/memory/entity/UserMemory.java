@@ -2,6 +2,7 @@ package com.checkinclub.checkinclub_back.domain.ai.memory.entity;
 
 import com.checkinclub.checkinclub_back.domain.ai.memory.enums.MemoryKind;
 import com.checkinclub.checkinclub_back.domain.ai.memory.enums.MemorySource;
+import com.checkinclub.checkinclub_back.domain.ai.memory.enums.MemoryVerdict;
 import com.checkinclub.checkinclub_back.domain.ai.memory.enums.MemoryStatus;
 import com.checkinclub.checkinclub_back.global.common.BaseEntity;
 import jakarta.persistence.*;
@@ -10,6 +11,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Map;
 
 /** 사용자에 대해 알아낸 사실 한 줄 */
@@ -71,13 +73,50 @@ public class UserMemory extends BaseEntity {
     @Column(name = "superseded_by")
     private Long supersededBy;
 
+    // 이 날까지만 쓴다. 비어 있으면 계속
+    @Column(name = "valid_until")
+    private LocalDate validUntil;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "user_verdict", length = 20)
+    private MemoryVerdict userVerdict;
+
+    @Column(name = "verdict_at")
+    private LocalDateTime verdictAt;
+
+    /** 사용자가 맞다고 한 사실은 규칙이 다시 계산해도 이만큼 더 믿는다 */
+    public static final double CONFIRM_BONUS = 0.1;
+    public static final double MAX_CONFIDENCE = 0.95;
+
     /** 규칙으로 다시 관측했을 때 내용과 신뢰도를 갱신한다 */
     public void observe(String statement, double confidence, Map<String, Object> evidence, LocalDate seenOn) {
         this.statement = statement;
-        this.confidence = confidence;
+        this.confidence = userVerdict == MemoryVerdict.CONFIRMED
+                ? Math.min(MAX_CONFIDENCE, Math.round((confidence + CONFIRM_BONUS) * 100) / 100.0)
+                : confidence;
         this.evidence = evidence;
         this.lastSeen = seenOn;
-        this.status = statusFor(confidence);
+        this.status = statusFor(this.confidence);
+    }
+
+    /** 이미 맞다고 한 사실을 다시 눌러도 신뢰도는 한 번만 올린다 */
+    public void confirm(LocalDateTime at) {
+        if (userVerdict == MemoryVerdict.CONFIRMED) return;
+        this.userVerdict = MemoryVerdict.CONFIRMED;
+        this.verdictAt = at;
+        this.confidence = Math.min(MAX_CONFIDENCE, Math.round((confidence + CONFIRM_BONUS) * 100) / 100.0);
+        if (status == MemoryStatus.CANDIDATE) this.status = statusFor(this.confidence);
+    }
+
+    /** 달라요 · 지우기. 이력으로만 남기고 답변에는 다시 쓰지 않는다 */
+    public void reject(LocalDateTime at) {
+        this.userVerdict = MemoryVerdict.REJECTED;
+        this.verdictAt = at;
+        this.status = MemoryStatus.DISCARDED;
+    }
+
+    public boolean isUsableOn(LocalDate date) {
+        return status == MemoryStatus.ACTIVE && (validUntil == null || !validUntil.isBefore(date));
     }
 
     public void weaken() {

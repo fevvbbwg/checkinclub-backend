@@ -62,7 +62,7 @@ public class BriefingInputLoader {
 
         Fact momentum = memoryRepository.findByUserIdAndStatusInOrderByConfidenceDesc(userId, List.of(MemoryStatus.ACTIVE))
                 .stream()
-                .filter(m -> m.getKind() == MemoryKind.MOMENTUM)
+                .filter(m -> m.getKind() == MemoryKind.MOMENTUM && m.isUsableOn(today))
                 .findFirst()
                 .map(m -> new Fact(m.getId(), m.getStatement(),
                         m.getEvidence() == null ? null : String.valueOf(((Map<?, ?>) m.getEvidence()).get("direction"))))

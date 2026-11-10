@@ -60,6 +60,9 @@ public class BriefingService {
         if (stored.isPresent() && planKey.equals(stored.get().getPlanKey()) && stored.get().getAdvice() != null) {
             advice = stored.get().getAdvice();
             aiGenerated = stored.get().isAiGenerated();
+            // 같은 한마디를 다시 쓰므로 근거 조회도 처음 만든 호출 기록을 가리킨다
+            Object storedEventId = stored.get().getContent() == null ? null : stored.get().getContent().get("eventId");
+            eventId = storedEventId instanceof Number n ? n.longValue() : null;
         } else {
             ContextBundle context = brainFacade.recall(BrainPurpose.BRIEFING, userId, null);
             String prompt = adviceWriter.prompt(plan, context, style);
