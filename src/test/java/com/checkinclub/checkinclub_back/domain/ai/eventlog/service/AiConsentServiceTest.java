@@ -29,7 +29,7 @@ class AiConsentServiceTest {
         user.setAiTrainingConsent(false);
         when(users.findById(1L)).thenReturn(Optional.of(user));
 
-        AiConsentService.ConsentState state = service.update(1L, true);
+        AiConsentService.ConsentState state = service.update(1L, true, null);
 
         assertThat(state.trainingConsent()).isTrue();
         assertThat(state.consentedAt()).isNotNull();
@@ -42,7 +42,7 @@ class AiConsentServiceTest {
         user.setAiTrainingConsent(true);
         when(users.findById(1L)).thenReturn(Optional.of(user));
 
-        AiConsentService.ConsentState state = service.update(1L, false);
+        AiConsentService.ConsentState state = service.update(1L, false, null);
 
         assertThat(state.trainingConsent()).isFalse();
         assertThat(state.consentedAt()).isNull();
@@ -51,6 +51,19 @@ class AiConsentServiceTest {
 
     @Test
     void 동의_여부가_없으면_거절한다() {
-        assertThatThrownBy(() -> service.update(1L, null)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.update(1L, null, null)).isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void 대화에서_배우기만_끄면_학습_동의는_그대로다() {
+        User user = new User();
+        user.setAiTrainingConsent(true);
+        when(users.findById(1L)).thenReturn(Optional.of(user));
+
+        AiConsentService.ConsentState state = service.update(1L, null, false);
+
+        assertThat(state.chatLearning()).isFalse();
+        assertThat(state.trainingConsent()).isTrue();
+        verifyNoInteractions(events);
     }
 }

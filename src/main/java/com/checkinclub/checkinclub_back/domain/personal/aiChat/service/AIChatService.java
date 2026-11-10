@@ -5,6 +5,7 @@ import com.checkinclub.checkinclub_back.domain.ai.brain.BrainFacade;
 import com.checkinclub.checkinclub_back.domain.ai.brain.BrainPurpose;
 import com.checkinclub.checkinclub_back.domain.ai.brain.ContextBundle;
 import com.checkinclub.checkinclub_back.domain.ai.eventlog.service.AiEventLogService;
+import com.checkinclub.checkinclub_back.domain.ai.memory.event.ChatMessageSentEvent;
 import com.checkinclub.checkinclub_back.domain.personal.aiChat.dto.AIChatResponse;
 import com.checkinclub.checkinclub_back.domain.personal.aiChat.dto.ChatEvidenceDto;
 import com.checkinclub.checkinclub_back.domain.personal.aiChat.dto.AIChatSessionResponse;
@@ -19,6 +20,7 @@ import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepo
 import com.checkinclub.checkinclub_back.infra.ai.service.AiService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +41,7 @@ public class AIChatService {
     private final AiEventLogService eventLogService;
     private final AIChatPromptService promptService;
     private final AiService aiService;
+    private final ApplicationEventPublisher eventPublisher;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Transactional
@@ -106,6 +109,7 @@ public class AIChatService {
                 .createdAt(LocalDateTime.now())
                 .build();
         messageRepository.save(userMsg);
+        eventPublisher.publishEvent(new ChatMessageSentEvent(userId, userMsg.getId(), message));
 
         ContextBundle context = brainFacade.recall(BrainPurpose.CHAT, userId, message);
         List<Goal> goals = contextService.getActiveGoals(userId);

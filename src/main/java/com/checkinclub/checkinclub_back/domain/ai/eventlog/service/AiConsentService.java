@@ -19,21 +19,25 @@ public class AiConsentService {
     private final UserRepository userRepository;
     private final AiEventLogRepository eventLogRepository;
 
-    public record ConsentState(boolean trainingConsent, LocalDateTime consentedAt) {}
+    public record ConsentState(boolean trainingConsent, LocalDateTime consentedAt, boolean chatLearning) {}
 
     @Transactional(readOnly = true)
     public ConsentState get(Long userId) {
-        User user = find(userId);
-        return new ConsentState(Boolean.TRUE.equals(user.getAiTrainingConsent()), user.getAiTrainingConsentedAt());
+        return stateOf(find(userId));
     }
 
-    /** 동의를 거두면 지난 기록도 학습 후보에서 뺀다 */
+    /**
+     * 보낸 값만 바꾼다. 학습 동의를 거두면 지난 기록도 학습 후보에서 뺀다.
+     * 대화에서 배우기를 꺼도 이미 기억한 것은 체키가 아는 나에서 따로 지울 수 있다.
+     */
     @Transactional
-    public ConsentState update(Long userId, Boolean consent) {
-        if (consent == null) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT, "동의 여부를 보내 주세요.");
+    public ConsentState update(Long userId, Boolean consent, Boolean chatLearning) {
+        if (consent == null && chatLearning == null) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "바꿀 값을 보내 주세요.");
         }
         User user = find(userId);
+        if (chatLearning != null) user.setChatLearning(chatLearning);
+        if (consent == null) return stateOf(user);
         boolean before = Boolean.TRUE.equals(user.getAiTrainingConsent());
         if (consent && !before) {
             user.setAiTrainingConsent(true);
@@ -43,7 +47,12 @@ public class AiConsentService {
             user.setAiTrainingConsentedAt(null);
             eventLogRepository.revokeTrainingConsent(userId);
         }
-        return new ConsentState(Boolean.TRUE.equals(user.getAiTrainingConsent()), user.getAiTrainingConsentedAt());
+        return stateOf(user);
+    }
+
+    private static ConsentState stateOf(User user) {
+        return new ConsentState(Boolean.TRUE.equals(user.getAiTrainingConsent()), user.getAiTrainingConsentedAt(),
+                !Boolean.FALSE.equals(user.getChatLearning()));
     }
 
     private User find(Long userId) {

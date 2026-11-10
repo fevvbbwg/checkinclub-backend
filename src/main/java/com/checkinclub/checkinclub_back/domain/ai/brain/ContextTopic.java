@@ -12,5 +12,6 @@ public enum ContextTopic {
     TIME_PATTERN,   // 시간대 사실
     WEEKDAY,        // 요일 사실
     MOMENTUM,       // 최근 흐름, 완수율
-    TASK_TYPE       // 할 일 종류별 차이
+    TASK_TYPE,      // 할 일 종류별 차이
+    LEARNED         // 대화에서 들은 사실
 }

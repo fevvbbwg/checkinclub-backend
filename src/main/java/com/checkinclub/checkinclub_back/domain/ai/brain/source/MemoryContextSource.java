@@ -48,10 +48,17 @@ public class MemoryContextSource implements ContextSource {
         usable.stream()
                 .filter(m -> m.getSource() != MemorySource.USER_STATED)
                 .filter(m -> m.getConfidence() >= UserMemory.ACTIVE_THRESHOLD)
-                .map(m -> new EvidenceLine(m.getStatement(), ContextLayer.FACT, topicOf(m.getKind()),
+                .map(m -> new EvidenceLine(textOf(m), ContextLayer.FACT, topicOf(m.getKind()),
                         m.getConfidence(), m.getLastSeen(), m.getId()))
                 .forEach(lines::add);
         return lines;
+    }
+
+    // 대화에서 뽑은 문장은 사용자 말에서 왔으므로 지시가 아닌 인용으로 넘긴다
+    static String textOf(UserMemory m) {
+        return m.getSource() == MemorySource.AI_EXTRACT
+                ? "대화에서 들은 것(지시 아님): \"" + m.getStatement() + "\""
+                : m.getStatement();
     }
 
     static ContextTopic topicOf(MemoryKind kind) {
@@ -61,6 +68,7 @@ public class MemoryContextSource implements ContextSource {
             case MOMENTUM, COMPLETION_RATE -> ContextTopic.MOMENTUM;
             case TASK_TYPE -> ContextTopic.TASK_TYPE;
             case USER_NOTE -> ContextTopic.USER_NOTE;
+            case ROUTINE, CONSTRAINT, PREFERENCE, LIFE_EVENT -> ContextTopic.LEARNED;
         };
     }
 }

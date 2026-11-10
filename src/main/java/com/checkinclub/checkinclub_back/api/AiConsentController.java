@@ -15,7 +15,7 @@ public class AiConsentController {
 
     private final AiConsentService consentService;
 
-    public record ConsentRequest(Boolean trainingConsent) {}
+    public record ConsentRequest(Boolean trainingConsent, Boolean chatLearning) {}
 
     @GetMapping
     public ResponseEntity<ApiResponse<ConsentState>> getConsent() {
@@ -26,8 +26,7 @@ public class AiConsentController {
     @PutMapping
     public ResponseEntity<ApiResponse<ConsentState>> updateConsent(@RequestBody ConsentRequest request) {
         Long userId = SecurityUtil.getCurrentUserId();
-        ConsentState state = consentService.update(userId, request.trainingConsent());
-        return ResponseEntity.ok(ApiResponse.success(state,
-                state.trainingConsent() ? "AI 학습에 동의했어요." : "AI 학습 동의를 거뒀어요."));
+        ConsentState state = consentService.update(userId, request.trainingConsent(), request.chatLearning());
+        return ResponseEntity.ok(ApiResponse.success(state, "AI 설정을 바꿨어요."));
     }
 }

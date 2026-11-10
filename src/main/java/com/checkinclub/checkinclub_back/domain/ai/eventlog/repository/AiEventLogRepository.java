@@ -20,4 +20,6 @@ public interface AiEventLogRepository extends JpaRepository<AiEventLog, Long> {
     @Modifying
     @Query("update AiEventLog e set e.trainingConsent = false where e.userId = :userId and e.trainingConsent = true")
     int revokeTrainingConsent(@Param("userId") Long userId);
+
+    long countByUserIdAndPurposeAndCreatedAtAfter(Long userId, BrainPurpose purpose, LocalDateTime after);
 }

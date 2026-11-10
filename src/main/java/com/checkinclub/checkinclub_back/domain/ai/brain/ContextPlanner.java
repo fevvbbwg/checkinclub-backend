@@ -28,6 +28,7 @@ public class ContextPlanner {
         chat.put(ContextTopic.WEEKDAY, Usage.RELEVANT);
         chat.put(ContextTopic.MOMENTUM, Usage.RELEVANT);
         chat.put(ContextTopic.TASK_TYPE, Usage.RELEVANT);
+        chat.put(ContextTopic.LEARNED, Usage.RELEVANT);
         PLAN.put(BrainPurpose.CHAT, chat);
 
         Map<ContextTopic, Usage> briefing = new EnumMap<>(ContextTopic.class);
@@ -42,6 +43,7 @@ public class ContextPlanner {
         briefing.put(ContextTopic.WEEKDAY, Usage.RELEVANT);
         briefing.put(ContextTopic.TASK_TYPE, Usage.RELEVANT);
         briefing.put(ContextTopic.STREAK, Usage.RELEVANT);
+        briefing.put(ContextTopic.LEARNED, Usage.RELEVANT);
         PLAN.put(BrainPurpose.BRIEFING, briefing);
     }
 
@@ -56,6 +58,8 @@ public class ContextPlanner {
         KEYWORDS.put(ContextTopic.WEEKDAY, Pattern.compile("요일|주말|평일|월요일|화요일|수요일|목요일|금요일|토요일|일요일"));
         KEYWORDS.put(ContextTopic.MOMENTUM, Pattern.compile("요즘|최근|잘하고|못하|안 ?되|힘들|포기|슬럼프|어때|분석|완수율"));
         KEYWORDS.put(ContextTopic.TASK_TYPE, Pattern.compile("측정|기록|실행|종류"));
+        KEYWORDS.put(ContextTopic.LEARNED, Pattern.compile(
+                "언제|시간|아침|저녁|밤|주말|평일|출근|퇴근|회사|학교|수업|요즘|바빠|바쁜|계획|추천|어떻게|루틴|습관"));
     }
 
     public Map<ContextTopic, Usage> plan(BrainPurpose purpose) {

@@ -76,6 +76,11 @@ public class User extends BaseEntity {
     @Column(name = "ai_training_consented_at")
     private java.time.LocalDateTime aiTrainingConsentedAt;
 
+    // 대화에서 배우기. 끄면 대화에서 사실을 뽑지 않는다
+    @Column(name = "chat_learning", nullable = false)
+    @Builder.Default
+    private Boolean chatLearning = true;
+
     @Column(name = "total", nullable = false)
     @Builder.Default
     private Long totalDistance = 0L;
