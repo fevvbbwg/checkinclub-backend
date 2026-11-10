@@ -17,6 +17,8 @@ import com.checkinclub.checkinclub_back.domain.personal.goal.repository.GoalRepo
 import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalService;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
+import com.checkinclub.checkinclub_back.domain.ai.brain.ContextBundle;
+import com.checkinclub.checkinclub_back.domain.ai.coach.redesign.RedesignBrain;
 import com.checkinclub.checkinclub_back.domain.port.LlmPort;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.nimbusds.openid.connect.sdk.assurance.evidences.VerificationMethod;
@@ -28,6 +30,7 @@ import com.checkinclub.checkinclub_back.domain.personal.aisupervisor.enums.Inter
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -43,6 +46,7 @@ public class AIRecommendationService {
     private final GoalService goalService;
     private final ObjectMapper objectMapper;
     private final LlmPort aiService;
+    private final RedesignBrain redesignBrain;
 
     // 대기 중인 추천 목록 조회
     @Transactional(readOnly = true)
@@ -52,8 +56,13 @@ public class AIRecommendationService {
 
         log.info("-------------대기 중인 추천 조회: {} → {}개--------------", userId, recommendations.size());
 
+        Map<Long, Long> eventIds = redesignBrain.eventIdsOf(recommendations.stream()
+                .filter(r -> r.getIntervention() != null)
+                .map(r -> r.getIntervention().getId())
+                .collect(Collectors.toSet()));
         return recommendations.stream()
-                .map(AIRecommendationResponse::from)
+                .map(r -> AIRecommendationResponse.from(r,
+                        r.getIntervention() == null ? null : eventIds.get(r.getIntervention().getId())))
                 .collect(Collectors.toList());
     }
 
@@ -205,7 +214,11 @@ public class AIRecommendationService {
         String reason = request.getReason();
         Long taskId = request.getTaskId();
 
-        String aiRaw = aiService.generateRecommendations(goal, mode, taskId, reason);
+        String question = goal.getTitle() + (reason != null ? " · " + reason : "");
+        ContextBundle context = redesignBrain.recall(userId, question);
+        long startedAt = System.currentTimeMillis();
+        String aiRaw = aiService.generateRecommendations(goal, mode, taskId, reason, context.toPromptBlock());
+        long latencyMs = System.currentTimeMillis() - startedAt;
         log.info("AI 추천 원본 응답: {}", aiRaw);
 
         try {
@@ -270,7 +283,6 @@ public class AIRecommendationService {
                                             : "DAILY"
                             )
                             .aiReasoning(item.getAiReasoning())
-                            .expectedSuccessRate(item.getExpectedSuccessRate())
                             .originalGoalId(goal.getId())
                             .originalActionId(taskId)
                             .status("PENDING")
@@ -278,8 +290,9 @@ public class AIRecommendationService {
                     .map(recommendationRepository::save)
                     .toList();
 
+            Long eventId = redesignBrain.record(userId, question, context, aiRaw, latencyMs, intervention.getId());
             return savedRecommendations.stream()
-                    .map(AIRecommendationResponse::from)
+                    .map(r -> AIRecommendationResponse.from(r, eventId))
                     .toList();
 
         } catch (Exception e) {
@@ -299,14 +312,14 @@ public class AIRecommendationService {
                     .recommendedDescription("기존 액션을 10분 단위의 더 가벼운 행동으로 바꿔서 성공 경험을 먼저 쌓아요.")
                     .recommendedRecurrenceRule("DAILY")
                     .aiReasoning("실패 이유를 반영해 진입장벽을 낮춘 재설계안입니다.")
-                    .expectedSuccessRate(new java.math.BigDecimal("78.00"))
                     .originalGoalId(goal.getId())
                     .originalActionId(taskId)
                     .status("PENDING")
                     .build();
             recommendationRepository.save(recommendation);
 
-            return List.of(AIRecommendationResponse.from(recommendation));
+            Long eventId = redesignBrain.record(userId, question, context, aiRaw, latencyMs, intervention.getId());
+            return List.of(AIRecommendationResponse.from(recommendation, eventId));
         }
     }
     private String buildVerificationGuide(Goal goal, Action originalAction) {

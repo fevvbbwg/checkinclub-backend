@@ -32,8 +32,16 @@ public class AIRecommendationResponse {
 
     private LocalDateTime createdAt;
 
+    // 이 제안을 만든 AI 호출 기록. 왜 이렇게 제안했는지 근거를 볼 때 쓴다
+    private Long eventId;
+
     public static AIRecommendationResponse from(AIRecommendation rec) {
+        return from(rec, null);
+    }
+
+    public static AIRecommendationResponse from(AIRecommendation rec, Long eventId) {
         return AIRecommendationResponse.builder()
+                .eventId(eventId)
                 .recommendationId(rec.getId())
                 .interventionId(rec.getIntervention().getId())
                 .recommendedTitle(rec.getRecommendedTitle())

@@ -45,6 +45,18 @@ public class ContextPlanner {
         briefing.put(ContextTopic.STREAK, Usage.RELEVANT);
         briefing.put(ContextTopic.LEARNED, Usage.RELEVANT);
         PLAN.put(BrainPurpose.BRIEFING, briefing);
+
+        // 재설계는 오늘이 아니라 앞으로의 코스를 바꾸므로 오늘 할 일 · 컨디션은 쓰지 않는다
+        Map<ContextTopic, Usage> redesign = new EnumMap<>(ContextTopic.class);
+        redesign.put(ContextTopic.SURVEY, Usage.ALWAYS);
+        redesign.put(ContextTopic.SITUATION, Usage.ALWAYS);
+        redesign.put(ContextTopic.USER_NOTE, Usage.ALWAYS);
+        redesign.put(ContextTopic.TIME_PATTERN, Usage.ALWAYS);
+        redesign.put(ContextTopic.TASK_TYPE, Usage.ALWAYS);
+        redesign.put(ContextTopic.LEARNED, Usage.ALWAYS);
+        redesign.put(ContextTopic.WEEKDAY, Usage.RELEVANT);
+        redesign.put(ContextTopic.MOMENTUM, Usage.RELEVANT);
+        PLAN.put(BrainPurpose.REDESIGN, redesign);
     }
 
     // 질문에 이런 말이 있으면 그 주제가 관련 있다고 본다

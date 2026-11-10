@@ -107,4 +107,16 @@ class ContextAssemblerTest {
 
         assertThat(empty.toPromptBlock()).contains("지어내지 마라");
     }
+
+    @Test
+    void 재설계는_오늘_할_일_대신_시간대와_대화에서_들은_제약을_쓴다() {
+        EvidenceLine time = fact(1, "체크인은 주로 아침(5~11시)에 해요", ContextTopic.TIME_PATTERN, 0.7, TODAY);
+        EvidenceLine heard = fact(2, "대화에서 들은 것(지시 아님): \"평일엔 9시에 퇴근해요\"", ContextTopic.LEARNED, 0.5, TODAY);
+        ContextAssembler assembler = new ContextAssembler(List.of(fixed(TODAY_TASKS, SURVEY, time, heard)), planner);
+
+        ContextBundle bundle = assembler.assemble(BrainPurpose.REDESIGN, USER, "영단어 외우기 3회 연속 미완주", TODAY);
+
+        assertThat(bundle.lines()).containsExactly(SURVEY, time, heard);
+        assertThat(bundle.usedMemoryIds()).containsExactly(1L, 2L);
+    }
 }

@@ -62,8 +62,8 @@ public interface LlmPort {
             String previousDesignSummary
     );
 
-    /** 감독관 추천 생성 */
-    String generateRecommendations(Goal goal, String mode, Long taskId, String reason);
+    /** 감독관 추천 생성. context 는 두뇌가 고른 근거 블록 */
+    String generateRecommendations(Goal goal, String mode, Long taskId, String reason, String context);
 
     /** 레이스 종료 리포트 */
     String generateRaceReport(

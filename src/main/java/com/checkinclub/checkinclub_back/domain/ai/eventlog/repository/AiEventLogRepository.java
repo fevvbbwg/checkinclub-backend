@@ -22,4 +22,6 @@ public interface AiEventLogRepository extends JpaRepository<AiEventLog, Long> {
     int revokeTrainingConsent(@Param("userId") Long userId);
 
     long countByUserIdAndPurposeAndCreatedAtAfter(Long userId, BrainPurpose purpose, LocalDateTime after);
+
+    List<AiEventLog> findByRelatedTypeAndRelatedIdIn(String relatedType, Collection<Long> relatedIds);
 }

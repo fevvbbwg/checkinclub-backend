@@ -1,5 +1,7 @@
 package com.checkinclub.checkinclub_back.domain.personal.aisupervisor.service;
 
+import com.checkinclub.checkinclub_back.domain.ai.brain.ContextBundle;
+import com.checkinclub.checkinclub_back.domain.ai.coach.redesign.RedesignBrain;
 import com.checkinclub.checkinclub_back.domain.personal.action.entity.Action;
 import com.checkinclub.checkinclub_back.domain.personal.action.enums.ActionStatus;
 import com.checkinclub.checkinclub_back.domain.personal.action.repository.ActionRepository;
@@ -48,6 +50,7 @@ public class AIInterventionService {
     private final LlmPort ollamaAIService;
     private final AIDesignHistoryService aiDesignHistoryService;
     private final NotificationCommandService notificationCommandService;
+    private final RedesignBrain redesignBrain;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Async("aiAnalysisExecutor")
@@ -95,25 +98,28 @@ public class AIInterventionService {
         String previousDesignSummary = aiDesignHistoryService
                 .getPreviousDesignSummary(goal.getId());
 
-        String contextSummary = aiDesignHistoryService
-                .getUserContextSummary(user.getId());
+        String question = action.getTitle() + " " + action.getConsecutiveFailures() + "회 연속 미완주";
+        ContextBundle context = redesignBrain.recall(user.getId(), question);
 
+        long startedAt = System.currentTimeMillis();
         String aiResponse = ollamaAIService.analyzeAndRedesignActions(
                 user.getUsername(),
                 action.getConsecutiveFailures(),
                 List.of(goal.getTitle()),
                 List.of(action.getTitle()),
                 user.getEnergy(),
-                contextSummary,
+                context.toPromptBlock(),
                 previousDesignSummary
         );
+        long latencyMs = System.currentTimeMillis() - startedAt;
 
-        saveRedesign(user, goal, action, aiResponse);
+        AIIntervention intervention = saveRedesign(user, goal, action, aiResponse);
+        redesignBrain.record(user.getId(), question, context, aiResponse, latencyMs, intervention.getId());
     }
 
 
 
-    private void saveRedesign(User user, Goal goal, Action action, String aiResponse) {
+    private AIIntervention saveRedesign(User user, Goal goal, Action action, String aiResponse) {
         try {
             JsonNode root = objectMapper.readTree(aiResponse);
 
@@ -142,9 +148,6 @@ public class AIInterventionService {
                                 .recommendedDescription(redesign.path("newActionDescription").asText())
                                 .recommendedRecurrenceRule(redesign.path("newRecurrenceRule").asText("DAILY"))
                                 .aiReasoning(redesign.path("aiReasoning").asText())
-                                .expectedSuccessRate(
-                                        BigDecimal.valueOf(redesign.path("expectedSuccessRate").asDouble(80.0))
-                                )
                                 .status("PENDING")
                                 .originalGoalId(goal.getId())
                                 .originalActionId(action.getId())
@@ -183,6 +186,7 @@ public class AIInterventionService {
 
             log.info("액션 재설계 저장: {} → {} ({}개)",
                     user.getUsername(), action.getTitle(), savedCount);
+            return intervention;
 
         } catch (Exception e) {
             log.error("재설계 저장 실패: {}", e.getMessage());
