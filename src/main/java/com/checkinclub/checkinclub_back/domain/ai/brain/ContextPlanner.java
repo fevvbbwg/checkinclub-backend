@@ -57,6 +57,17 @@ public class ContextPlanner {
         redesign.put(ContextTopic.WEEKDAY, Usage.RELEVANT);
         redesign.put(ContextTopic.MOMENTUM, Usage.RELEVANT);
         PLAN.put(BrainPurpose.REDESIGN, redesign);
+
+        // 리포트는 숫자를 직접 계산해 넘기므로, 두뇌는 기록 밖의 사정과 생활 리듬만 보탠다
+        Map<ContextTopic, Usage> report = new EnumMap<>(ContextTopic.class);
+        report.put(ContextTopic.SURVEY, Usage.ALWAYS);
+        report.put(ContextTopic.USER_NOTE, Usage.ALWAYS);
+        report.put(ContextTopic.LEARNED, Usage.ALWAYS);
+        report.put(ContextTopic.TIME_PATTERN, Usage.ALWAYS);
+        report.put(ContextTopic.TASK_TYPE, Usage.RELEVANT);
+        report.put(ContextTopic.WEEKDAY, Usage.RELEVANT);
+        report.put(ContextTopic.SITUATION, Usage.RELEVANT);
+        PLAN.put(BrainPurpose.REPORT, report);
     }
 
     // 질문에 이런 말이 있으면 그 주제가 관련 있다고 본다

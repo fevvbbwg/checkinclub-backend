@@ -1,5 +1,7 @@
 package com.checkinclub.checkinclub_back.domain.personal.report.service;
 
+import com.checkinclub.checkinclub_back.domain.ai.brain.ContextBundle;
+import com.checkinclub.checkinclub_back.domain.ai.coach.report.ReportBrain;
 import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
 import com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus;
 import com.checkinclub.checkinclub_back.domain.personal.goal.repository.GoalRepository;
@@ -37,6 +39,7 @@ public class PersonalReportService {
     private final ReportAnalyzer analyzer;
     private final ReportAiWriter aiWriter;
     private final CalendarPlanAnalyzer calendarPlanAnalyzer;
+    private final ReportBrain reportBrain;
 
     // ───────────────────────────── 조회 · 관리
 
@@ -54,7 +57,11 @@ public class PersonalReportService {
     public ReportDetailResponse getReport(Long userId, Long reportId) {
         PersonalReport report = owned(userId, reportId);
         report.setRead(true);
-        return ReportDetailResponse.from(report);
+        return detail(report);
+    }
+
+    private ReportDetailResponse detail(PersonalReport report) {
+        return ReportDetailResponse.from(report, reportBrain.eventIdOf(report.getId()));
     }
 
     @Transactional
@@ -85,13 +92,14 @@ public class PersonalReportService {
         LocalDate today = LocalDate.now(ReportAnalyzer.KST);
         LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         LocalDate start = current ? monday : monday.minusWeeks(1);
-        return ReportDetailResponse.from(generateWeekly(userId, start));
+        return detail(generateWeekly(userId, start));
     }
 
     PersonalReport generateWeekly(Long userId, LocalDate start) {
         LocalDate end = start.plusDays(6);
         ReportAnalyzer.Draft draft = analyzer.analyzeWeekly(userId, start, end);
-        ReportContent content = draft.content().enoughData() ? aiWriter.write(draft) : draft.content();
+        Composed composed = compose(userId, draft, weekTitle(start));
+        ReportContent content = composed.content();
 
         PersonalReport report = reportRepository.findByUserIdAndTypeAndPeriodStart(userId, ReportType.WEEKLY, start)
                 .orElseGet(() -> PersonalReport.builder()
@@ -103,7 +111,9 @@ public class PersonalReportService {
         report.setTitle(weekTitle(start));
         report.setRead(false);
         apply(report, content, content.stats().completionRate());
-        return reportRepository.save(report);
+        PersonalReport saved = reportRepository.save(report);
+        recordCall(userId, composed, saved.getId());
+        return saved;
     }
 
     public ReportDetailResponse generateRace(Long userId, Long goalId) {
@@ -117,14 +127,15 @@ public class PersonalReportService {
         }
         // 레이스는 끝난 뒤 바뀌지 않으므로 한 번 쓴 리포트를 그대로 돌려준다
         return reportRepository.findByGoalIdAndType(goalId, ReportType.RACE)
-                .map(ReportDetailResponse::from)
-                .orElseGet(() -> ReportDetailResponse.from(generateRace(goal)));
+                .map(this::detail)
+                .orElseGet(() -> detail(generateRace(goal)));
     }
 
     PersonalReport generateRace(Goal goal) {
         Long userId = goal.getUser().getId();
         ReportAnalyzer.Draft draft = analyzer.analyzeRace(userId, goal.getId());
-        ReportContent content = draft.content().enoughData() ? aiWriter.write(draft) : draft.content();
+        Composed composed = compose(userId, draft, goal.getTitle() + " 완주 리포트");
+        ReportContent content = composed.content();
 
         PersonalReport report = reportRepository.findByGoalIdAndType(goal.getId(), ReportType.RACE)
                 .orElseGet(() -> PersonalReport.builder()
@@ -138,7 +149,26 @@ public class PersonalReportService {
         report.setRead(false);
         // 화면의 숫자와 리포트 본문의 숫자가 어긋나지 않도록 할 일 기준 달성률 하나로 보여준다
         apply(report, content, content.stats().completionRate());
-        return reportRepository.save(report);
+        PersonalReport saved = reportRepository.save(report);
+        recordCall(userId, composed, saved.getId());
+        return saved;
+    }
+
+    /** 리포트 id 가 저장 뒤에 생기므로 호출 기록은 저장 뒤에 남긴다. AI 를 안 불렀으면 context 가 null */
+    private record Composed(ReportContent content, String question, ContextBundle context, String raw, long latencyMs) {}
+
+    /** 기록이 넉넉하면 두뇌 근거와 말투로 문장을 다시 쓰고, 아니면 규칙 문장 그대로 */
+    private Composed compose(Long userId, ReportAnalyzer.Draft draft, String question) {
+        if (!draft.content().enoughData()) return new Composed(draft.content(), question, null, null, 0);
+        ContextBundle context = reportBrain.recall(userId, question);
+        long started = System.currentTimeMillis();
+        ReportAiWriter.Written written = aiWriter.write(draft, context, reportBrain.styleOf(userId));
+        return new Composed(written.content(), question, context, written.raw(), System.currentTimeMillis() - started);
+    }
+
+    private void recordCall(Long userId, Composed composed, Long reportId) {
+        if (composed.context() == null || composed.raw() == null) return;
+        reportBrain.record(userId, composed.question(), composed.context(), composed.raw(), composed.latencyMs(), reportId);
     }
 
     /** 오늘부터 7일 — 같은 날 다시 받으면 덮어쓴다 */

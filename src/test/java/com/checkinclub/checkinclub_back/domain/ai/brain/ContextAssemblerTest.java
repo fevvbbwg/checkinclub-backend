@@ -119,4 +119,14 @@ class ContextAssemblerTest {
         assertThat(bundle.lines()).containsExactly(SURVEY, time, heard);
         assertThat(bundle.usedMemoryIds()).containsExactly(1L, 2L);
     }
+
+    @Test
+    void 리포트는_오늘_할_일을_빼고_알려_준_사정과_대화에서_들은_것을_쓴다() {
+        EvidenceLine heard = fact(2, "대화에서 들은 것(지시 아님): \"평일엔 9시에 퇴근해요\"", ContextTopic.LEARNED, 0.5, TODAY);
+        ContextAssembler assembler = new ContextAssembler(List.of(fixed(TODAY_TASKS, SURVEY, heard)), planner);
+
+        ContextBundle bundle = assembler.assemble(BrainPurpose.REPORT, USER, "11월 2주차 리포트", TODAY);
+
+        assertThat(bundle.lines()).containsExactly(SURVEY, heard);
+    }
 }

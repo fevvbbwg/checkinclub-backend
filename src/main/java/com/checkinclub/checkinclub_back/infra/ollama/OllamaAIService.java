@@ -656,7 +656,7 @@ public class OllamaAIService implements LlmPort {
                 failureSummaryText
         );
 
-        return callAi(prompt);
+        return callAiJson(prompt);
     }
 
 }
