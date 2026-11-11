@@ -48,9 +48,6 @@ public interface LlmPort {
     /** 사용자 패턴 분석 */
     String analyzeUserPattern(String userContext);
 
-    /** 체크인 직후 피드백 한 줄 */
-    String generateCheckinFeedback(String actionTitle, int streak);
-
     /** 연속 실패 분석 후 행동 재설계 */
     String analyzeAndRedesignActions(
             String username,

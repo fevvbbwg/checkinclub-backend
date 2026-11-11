@@ -463,26 +463,6 @@ public class OllamaAIService implements LlmPort {
         return callAiJson(prompt);
     }
 
-    //체크인 피드백 생성
-    public String generateCheckinFeedback(String actionTitle, int streak) {
-        String prompt = String.format("""
-                레이서가 오늘 액션을 완주했습니다!
-                다음내용을 "한국어"로만 대답해주세요!
-
-                조건:
-                - 레이싱 컨셉
-                - 이모지 포함
-                - 무조건 한국어로만 대답해주세요(특별한 경우 영어 사용가능 , 한자는 절대로 금지)
-                - 5줄 내외로 사용자의 상황과 진행한 체크인 행동에 대한 조언 및 피드백 
-             
-
-                완주한 액션: %s
-                연속 완주: %d일
-                """, actionTitle, streak);
-
-        return callAi(prompt);
-    }
-
     // 실패 패턴 분석 + 액션 재설계 (기존 목표 유지)
     public String analyzeAndRedesignActions(
             String username,

@@ -9,5 +9,6 @@ public enum BrainPurpose {
     REPORT,          // 주간 · 완주 리포트 문장
     GOAL_DESIGN,     // 새 목표의 코스 설계
     FORECAST,        // 완주 전망 한마디
-    WHAT_IF          // 만약 플랜 제안
+    WHAT_IF,         // 만약 플랜 제안
+    CHECKIN_FEEDBACK // 체크인 직후 한마디
 }

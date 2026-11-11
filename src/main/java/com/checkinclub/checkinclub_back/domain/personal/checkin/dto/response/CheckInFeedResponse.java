@@ -37,6 +37,8 @@ public class CheckInFeedResponse {
     private String note;
     private String proofImageUrl;
     private String aiFeedback;
+    // 피드백을 만든 AI 호출 기록. 근거를 볼 때 쓴다
+    private Long eventId;
     private String status;
     private BigDecimal valueReported;
     private Long distanceEarned;

@@ -99,6 +99,16 @@ public class ContextPlanner {
         whatIf.put(ContextTopic.WEEKDAY, Usage.RELEVANT);
         whatIf.put(ContextTopic.TASK_TYPE, Usage.RELEVANT);
         PLAN.put(BrainPurpose.WHAT_IF, whatIf);
+
+        // 체크인 피드백은 방금 한 일에 대한 말이므로, 알려준 사정과 지금 상태로 다음 한 걸음만 맞춘다
+        Map<ContextTopic, Usage> checkin = new EnumMap<>(ContextTopic.class);
+        checkin.put(ContextTopic.USER_NOTE, Usage.ALWAYS);
+        checkin.put(ContextTopic.SITUATION, Usage.ALWAYS);
+        checkin.put(ContextTopic.CONDITION, Usage.ALWAYS);
+        checkin.put(ContextTopic.LEARNED, Usage.RELEVANT);
+        checkin.put(ContextTopic.MOMENTUM, Usage.RELEVANT);
+        checkin.put(ContextTopic.TIME_PATTERN, Usage.RELEVANT);
+        PLAN.put(BrainPurpose.CHECKIN_FEEDBACK, checkin);
     }
 
     // 질문에 이런 말이 있으면 그 주제가 관련 있다고 본다

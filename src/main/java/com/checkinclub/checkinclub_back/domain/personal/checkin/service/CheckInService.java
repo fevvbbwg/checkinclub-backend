@@ -29,7 +29,8 @@ import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
 import com.checkinclub.checkinclub_back.domain.port.CrewDirectory;
 import com.checkinclub.checkinclub_back.domain.test.MinioService;
-import com.checkinclub.checkinclub_back.domain.port.LlmPort;
+import com.checkinclub.checkinclub_back.domain.ai.coach.checkin.CheckinFeedbackCoach;
+import com.checkinclub.checkinclub_back.domain.ai.coach.checkin.CheckinFeedbackWriter;
 import org.springframework.context.ApplicationEventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -60,7 +61,7 @@ public class CheckInService {
     private final DailyCheckinTaskService dailyCheckinTaskService;
     private final UserRepository userRepository;
     private final GoalProgressService goalProgressService;
-    private final LlmPort aiService;
+    private final CheckinFeedbackCoach checkinFeedbackCoach;
     private final MinioService minioService;
     private final CrewDirectory crewDirectory;
     private final NotificationCommandService notificationCommandService;
@@ -85,14 +86,12 @@ public class CheckInService {
             uploadedImageUrl = minioService.uploadFile(image);
         }
 
-        String aiFeedback = generateFeedback(action);
-
         CheckIn checkIn = createCheckIn(
                 task,
                 action,
                 user,
                 request,
-                aiFeedback,
+                null,
                 uploadedImageUrl
         );
         CheckIn savedCheckIn = checkInRepository.save(checkIn);
@@ -129,6 +128,10 @@ public class CheckInService {
         boolean paceDown = calendarScheduleService.isHeavyDay(userId, task.getTaskDate());
         long remainingToday = countRemainingToday(user, task, paceDown);
         notifyRemainingToday(user, task, remainingToday);
+        String aiFeedback = checkinFeedbackCoach.write(userId, savedCheckIn.getId(), new CheckinFeedbackWriter.Done(
+                action.getTitle(), action.getKind() == ActionKind.MEASUREMENT, request.getValueReported(),
+                request.getNote(), action.getCurrentStreak(), remainingToday));
+        savedCheckIn.setAiFeedback(aiFeedback);
         eventPublisher.publishEvent(new CheckInCompletedEvent(userId, task.getId()));
 
         log.info("체크인 완료: {} -> {}일 연속, 현재 차량 레벨: {}", action.getTitle(), action.getCurrentStreak(), user.getVehicleLevel());
@@ -275,15 +278,6 @@ public class CheckInService {
         }
     }
 
-    private String generateFeedback(Action action) {
-        try {
-            return aiService.generateCheckinFeedback(action.getTitle(), action.getCurrentStreak() + 1);
-        } catch (Exception e) {
-            log.warn("AI 피드백 생성 실패: {}", e.getMessage());
-            return "오늘도 완주! 계속 달려봐요";
-        }
-    }
-
     public void rateDifficulty(Long checkInId, Long userId, CheckInDifficulty difficulty) {
         CheckIn checkIn = checkInRepository.findById(checkInId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.CHECKIN_NOT_FOUND));
@@ -295,8 +289,14 @@ public class CheckInService {
 
     @Transactional(readOnly = true)
     public List<CheckInFeedResponse> getCheckInHistory(Long userId) {
-        return checkInRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
-                .map(CheckInFeedResponse::from)
+        List<CheckIn> checkIns = checkInRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        Map<Long, Long> eventIds = checkinFeedbackCoach.eventIdsOf(checkIns.stream().map(CheckIn::getId).toList());
+        return checkIns.stream()
+                .map(c -> {
+                    CheckInFeedResponse r = CheckInFeedResponse.from(c);
+                    r.setEventId(eventIds.get(c.getId()));
+                    return r;
+                })
                 .toList();
     }
 

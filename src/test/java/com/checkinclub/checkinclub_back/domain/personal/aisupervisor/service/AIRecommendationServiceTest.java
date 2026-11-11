@@ -83,8 +83,6 @@ class AIRecommendationServiceTest {
                 argThat(block -> block.contains("평일엔 9시에 퇴근해요")));
         assertThat(out).hasSize(1);
         assertThat(out.get(0).getEventId()).isEqualTo(90L);
-        // AI 가 지어낸 성공률은 저장하지 않는다
-        assertThat(out.get(0).getExpectedSuccessRate()).isNull();
     }
 
     @Test
@@ -95,7 +93,6 @@ class AIRecommendationServiceTest {
 
         assertThat(out).hasSize(1);
         assertThat(out.get(0).getRecommendedTitle()).isEqualTo("더 짧고 쉬운 액션으로 변경");
-        assertThat(out.get(0).getExpectedSuccessRate()).isNull();
         assertThat(out.get(0).getEventId()).isEqualTo(90L);
     }
 }

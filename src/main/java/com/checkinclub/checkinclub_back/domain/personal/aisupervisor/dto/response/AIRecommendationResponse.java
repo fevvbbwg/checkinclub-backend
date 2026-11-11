@@ -6,7 +6,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Getter
@@ -22,7 +21,6 @@ public class AIRecommendationResponse {
     private String recommendedDescription;
     private String recommendedRecurrenceRule;
     private String aiReasoning;
-    private BigDecimal expectedSuccessRate;
     private String status;
     private String analysisContent;
     private String triggerReason;
@@ -48,7 +46,6 @@ public class AIRecommendationResponse {
                 .recommendedDescription(rec.getRecommendedDescription())
                 .recommendedRecurrenceRule(rec.getRecommendedRecurrenceRule())
                 .aiReasoning(rec.getAiReasoning())
-                .expectedSuccessRate(rec.getExpectedSuccessRate())
                 .createdActionId(rec.getCreatedActionId())
                 .status(rec.getStatus())
                 .analysisContent(
