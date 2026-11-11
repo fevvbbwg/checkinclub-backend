@@ -53,6 +53,16 @@ public interface CheckInRepository extends JpaRepository<CheckIn, Long> {
 
     List<CheckIn> findByUserIdOrderByCreatedAtDesc(Long userId);
 
+    /** 통합 검색: 메모나 할 일 이름에 검색어가 들어간 내 체크인 */
+    @Query("""
+            SELECT c FROM CheckIn c JOIN FETCH c.action a
+            WHERE c.user.id = :userId
+              AND (LOWER(c.note) LIKE LOWER(CONCAT('%', :q, '%')) ESCAPE '\\'
+                   OR LOWER(a.title) LIKE LOWER(CONCAT('%', :q, '%')) ESCAPE '\\')
+            ORDER BY c.checkinDate DESC, c.id DESC
+            """)
+    List<CheckIn> searchMine(@Param("userId") Long userId, @Param("q") String q, Pageable pageable);
+
     List<CheckIn> findByUserIdAndAction_Goal_IdOrderByCreatedAtDesc(Long userId, Long goalId);
 
     List<CheckIn> findTop10ByUserIdAndAction_Goal_IdOrderByCreatedAtDesc(Long userId, Long goalId);

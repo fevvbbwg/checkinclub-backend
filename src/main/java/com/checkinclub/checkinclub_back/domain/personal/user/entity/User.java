@@ -81,6 +81,10 @@ public class User extends BaseEntity {
     @Builder.Default
     private Boolean chatLearning = true;
 
+    /** 차량 꾸미기 색. null 이면 레벨의 기본 색 */
+    @Column(name = "vehicle_color", length = 16)
+    private String vehicleColor;
+
     @Column(name = "total", nullable = false)
     @Builder.Default
     private Long totalDistance = 0L;
