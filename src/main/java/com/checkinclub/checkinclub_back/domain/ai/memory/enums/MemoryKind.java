@@ -10,5 +10,7 @@ public enum MemoryKind {
     ROUTINE,           // 대화에서 들은 생활 리듬
     CONSTRAINT,        // 대화에서 들은 제약 (시간, 장소, 여건)
     PREFERENCE,        // 대화에서 들은 선호
-    LIFE_EVENT         // 대화에서 들은 기간이 있는 일 (시험, 이사, 출장)
+    LIFE_EVENT,        // 대화에서 들은 기간이 있는 일 (시험, 이사, 출장)
+    IF_THEN,           // 사용자가 정한 만약 플랜 (만약 ~이면 ~한다)
+    RETRO              // 주간 회고의 답. 다음 주 일요일까지 기억한다
 }

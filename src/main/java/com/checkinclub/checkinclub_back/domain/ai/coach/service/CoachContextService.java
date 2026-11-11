@@ -26,7 +26,7 @@ public class CoachContextService {
 
     static final int NOTE_MAX = 100;
     static final int SITUATION_MAX_DAYS = 60;
-    static final int SITUATION_MAX_OPEN = 3;
+    public static final int SITUATION_MAX_OPEN = 3;
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
 

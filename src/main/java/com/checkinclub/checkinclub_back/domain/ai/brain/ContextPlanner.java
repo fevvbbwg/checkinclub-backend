@@ -79,6 +79,26 @@ public class ContextPlanner {
         design.put(ContextTopic.WEEKDAY, Usage.RELEVANT);
         design.put(ContextTopic.MOMENTUM, Usage.RELEVANT);
         PLAN.put(BrainPurpose.GOAL_DESIGN, design);
+
+        // 전망은 숫자를 규칙으로 계산하므로, 두뇌는 어떤 선택지가 이 사람에게 맞는지 고를 사정만 보탠다
+        Map<ContextTopic, Usage> forecast = new EnumMap<>(ContextTopic.class);
+        forecast.put(ContextTopic.USER_NOTE, Usage.ALWAYS);
+        forecast.put(ContextTopic.LEARNED, Usage.ALWAYS);
+        forecast.put(ContextTopic.SITUATION, Usage.ALWAYS);
+        forecast.put(ContextTopic.TIME_PATTERN, Usage.RELEVANT);
+        forecast.put(ContextTopic.WEEKDAY, Usage.RELEVANT);
+        forecast.put(ContextTopic.MOMENTUM, Usage.RELEVANT);
+        PLAN.put(BrainPurpose.FORECAST, forecast);
+
+        // 만약 플랜은 언제 막히는지가 중요하므로 생활 리듬과 시간대를 먼저 본다
+        Map<ContextTopic, Usage> whatIf = new EnumMap<>(ContextTopic.class);
+        whatIf.put(ContextTopic.USER_NOTE, Usage.ALWAYS);
+        whatIf.put(ContextTopic.LEARNED, Usage.ALWAYS);
+        whatIf.put(ContextTopic.TIME_PATTERN, Usage.ALWAYS);
+        whatIf.put(ContextTopic.SITUATION, Usage.ALWAYS);
+        whatIf.put(ContextTopic.WEEKDAY, Usage.RELEVANT);
+        whatIf.put(ContextTopic.TASK_TYPE, Usage.RELEVANT);
+        PLAN.put(BrainPurpose.WHAT_IF, whatIf);
     }
 
     // 질문에 이런 말이 있으면 그 주제가 관련 있다고 본다

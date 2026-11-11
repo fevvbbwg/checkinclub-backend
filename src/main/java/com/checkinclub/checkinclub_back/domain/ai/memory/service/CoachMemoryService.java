@@ -59,7 +59,7 @@ public class CoachMemoryService {
                 .map(MemoryResponse::from)
                 .toList();
         List<MemoryResponse> notes = visible.stream()
-                .filter(m -> m.getSource() == MemorySource.USER_STATED && m.isUsableOn(today))
+                .filter(m -> m.getSource() == MemorySource.USER_STATED && m.getKind() != MemoryKind.IF_THEN && m.isUsableOn(today))
                 .sorted((a, b) -> b.getId().compareTo(a.getId()))
                 .map(MemoryResponse::from)
                 .toList();
@@ -79,7 +79,7 @@ public class CoachMemoryService {
             throw new BusinessException(ErrorCode.INVALID_INPUT, "기억할 기간은 오늘부터 1년 안으로 골라 주세요.");
         }
         long open = memoryRepository.findByUserIdAndSource(userId, MemorySource.USER_STATED).stream()
-                .filter(m -> m.isUsableOn(today))
+                .filter(m -> m.getKind() != MemoryKind.IF_THEN && m.isUsableOn(today))
                 .count();
         if (open >= NOTES_OPEN_MAX) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "알려 준 것은 " + NOTES_OPEN_MAX + "개까지 기억해요. 지난 것을 지운 뒤 다시 알려 주세요.");

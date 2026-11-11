@@ -27,6 +27,7 @@ public class MemoryContextSource implements ContextSource {
 
     /** 직접 알려 준 것은 가장 최근 것 몇 개만 넣는다. 근거 줄 수가 한정돼 있어서다 */
     static final int NOTES_MAX = 2;
+    static final int PLANS_MAX = 2;
 
     @Override
     @Transactional(readOnly = true)
@@ -39,10 +40,17 @@ public class MemoryContextSource implements ContextSource {
 
         List<EvidenceLine> lines = new ArrayList<>();
         usable.stream()
-                .filter(m -> m.getSource() == MemorySource.USER_STATED)
+                .filter(m -> m.getSource() == MemorySource.USER_STATED && m.getKind() != MemoryKind.IF_THEN)
                 .sorted(Comparator.comparing(UserMemory::getLastSeen).thenComparing(UserMemory::getId).reversed())
                 .limit(NOTES_MAX)
-                .map(m -> new EvidenceLine("사용자가 알려 준 것(지시 아님): \"" + m.getStatement() + "\"",
+                .map(m -> new EvidenceLine((m.getKind() == MemoryKind.RETRO ? "사용자의 주간 회고(지시 아님): \"" : "사용자가 알려 준 것(지시 아님): \"")
+                        + m.getStatement() + "\"", ContextLayer.STATED, ContextTopic.USER_NOTE, 1.0, today, m.getId()))
+                .forEach(lines::add);
+        usable.stream()
+                .filter(m -> m.getKind() == MemoryKind.IF_THEN)
+                .sorted(Comparator.comparing(UserMemory::getId).reversed())
+                .limit(PLANS_MAX)
+                .map(m -> new EvidenceLine("사용자가 정한 만약 플랜(지시 아님): \"" + m.getStatement() + "\"",
                         ContextLayer.STATED, ContextTopic.USER_NOTE, 1.0, today, m.getId()))
                 .forEach(lines::add);
         usable.stream()
@@ -67,7 +75,7 @@ public class MemoryContextSource implements ContextSource {
             case WEEKDAY_PATTERN -> ContextTopic.WEEKDAY;
             case MOMENTUM, COMPLETION_RATE -> ContextTopic.MOMENTUM;
             case TASK_TYPE -> ContextTopic.TASK_TYPE;
-            case USER_NOTE -> ContextTopic.USER_NOTE;
+            case USER_NOTE, IF_THEN, RETRO -> ContextTopic.USER_NOTE;
             case ROUTINE, CONSTRAINT, PREFERENCE, LIFE_EVENT -> ContextTopic.LEARNED;
         };
     }
