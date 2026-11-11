@@ -68,6 +68,17 @@ public class ContextPlanner {
         report.put(ContextTopic.WEEKDAY, Usage.RELEVANT);
         report.put(ContextTopic.SITUATION, Usage.RELEVANT);
         PLAN.put(BrainPurpose.REPORT, report);
+
+        // 설문과 캘린더는 코스 설계 프롬프트에 이미 들어가므로, 두뇌는 그 밖의 사정과 지난 기록만 보탠다
+        Map<ContextTopic, Usage> design = new EnumMap<>(ContextTopic.class);
+        design.put(ContextTopic.USER_NOTE, Usage.ALWAYS);
+        design.put(ContextTopic.LEARNED, Usage.ALWAYS);
+        design.put(ContextTopic.SITUATION, Usage.ALWAYS);
+        design.put(ContextTopic.TIME_PATTERN, Usage.ALWAYS);
+        design.put(ContextTopic.TASK_TYPE, Usage.RELEVANT);
+        design.put(ContextTopic.WEEKDAY, Usage.RELEVANT);
+        design.put(ContextTopic.MOMENTUM, Usage.RELEVANT);
+        PLAN.put(BrainPurpose.GOAL_DESIGN, design);
     }
 
     // 질문에 이런 말이 있으면 그 주제가 관련 있다고 본다

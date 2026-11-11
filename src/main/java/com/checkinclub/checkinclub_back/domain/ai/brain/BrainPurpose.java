@@ -6,5 +6,6 @@ public enum BrainPurpose {
     BRIEFING,
     MEMORY_EXTRACT,  // 대화에서 사실 뽑기
     REDESIGN,        // 계속 놓치는 할 일 재설계
-    REPORT           // 주간 · 완주 리포트 문장
+    REPORT,          // 주간 · 완주 리포트 문장
+    GOAL_DESIGN      // 새 목표의 코스 설계
 }

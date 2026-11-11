@@ -129,4 +129,14 @@ class ContextAssemblerTest {
 
         assertThat(bundle.lines()).containsExactly(SURVEY, heard);
     }
+
+    @Test
+    void 목표_설계는_설문을_다시_넣지_않고_대화에서_들은_사정을_쓴다() {
+        EvidenceLine heard = fact(2, "대화에서 들은 것(지시 아님): \"평일엔 9시에 퇴근해요\"", ContextTopic.LEARNED, 0.5, TODAY);
+        ContextAssembler assembler = new ContextAssembler(List.of(fixed(TODAY_TASKS, SURVEY, heard)), planner);
+
+        ContextBundle bundle = assembler.assemble(BrainPurpose.GOAL_DESIGN, USER, "토익 800점", TODAY);
+
+        assertThat(bundle.lines()).containsExactly(heard);
+    }
 }

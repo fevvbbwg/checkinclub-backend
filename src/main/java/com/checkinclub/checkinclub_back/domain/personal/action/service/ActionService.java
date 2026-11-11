@@ -31,6 +31,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import com.checkinclub.checkinclub_back.domain.ai.brain.ContextBundle;
+import com.checkinclub.checkinclub_back.domain.ai.coach.design.GoalDesignBrain;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -58,6 +61,7 @@ public class ActionService {
     private final com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService notificationCommandService;
     private final UserContextService userContextService;
     private final CalendarScheduleService calendarScheduleService;
+    private final GoalDesignBrain goalDesignBrain;
 
     @Transactional
     public List<ActionResponse> generateActions(Long goalId, boolean reset) {
@@ -77,15 +81,20 @@ public class ActionService {
         }
 
         String typeDataJson = serializeTypeSpecificData(goal);
+        Long userId = goal.getUser().getId();
+        ContextBundle brain = goalDesignBrain.recall(userId, goal.getTitle());
+        long started = System.currentTimeMillis();
 
         String aiRaw = aiService.generateActions(
                 goal.getTitle(),
                 goal.getGoalType().name(),
                 typeDataJson,
-                userContextService.getPromptSummary(goal.getUser().getId())
+                userContextService.getPromptSummary(userId)
+                        + GoalDesignBrain.block(brain)
                         + "\n목표 기간: " + goal.getStartDate() + "~" + goal.getTargetDate()
                         + "\n각 액션 설명은 짧게 작성하고 완성된 JSON으로 응답해줘."
         );
+        goalDesignBrain.record(userId, goal.getTitle(), brain, aiRaw, System.currentTimeMillis() - started, goalId);
 
         List<Action> savedActions = parseAndSaveActions(aiRaw, goal);
         calendarScheduleService.confirmGoal(goalId);
@@ -110,15 +119,20 @@ public class ActionService {
 
         String typeDataJson = serializeTypeSpecificData(goal);
         String surveyContext = formatSurveyContext(request);
+        Long userId = goal.getUser().getId();
+        ContextBundle brain = goalDesignBrain.recall(userId, goal.getTitle());
+        long started = System.currentTimeMillis();
 
         String aiRaw = aiService.generateActions(
                 goal.getTitle(),
                 goal.getGoalType().name(),
                 typeDataJson,
-                userContextService.getPromptSummary(goal.getUser().getId()) + "\n" + surveyContext
+                userContextService.getPromptSummary(userId) + "\n" + surveyContext
+                        + GoalDesignBrain.block(brain)
                         + "\n목표 기간: " + goal.getStartDate() + "~" + goal.getTargetDate()
                         + " (반드시 완성된 JSON으로 응답해줘.)"
         );
+        goalDesignBrain.record(userId, goal.getTitle(), brain, aiRaw, System.currentTimeMillis() - started, goalId);
 
         List<Action> savedActions = parseAndSaveActions(aiRaw, goal);
         calendarScheduleService.confirmGoal(goalId);
@@ -150,15 +164,22 @@ public class ActionService {
                 ? userContext + " (응답은 완성된 JSON이어야 하며, 코스 후보는 딱 2세트만 만들어줘. 각 세트당 액션은 3개 이내로 제한해.)"
                 : "개성 있는 레이싱 코스를 딱 2세트만 짜줘. 각 설명은 50자 이내로 짧게 작성해.";
 
+        Long userId = goal.getUser().getId();
+        ContextBundle brain = goalDesignBrain.recall(userId, goal.getTitle());
+        long started = System.currentTimeMillis();
+
         String aiRaw = aiService.generateMultipleActionSets(
                 goal.getTitle(),
                 goal.getGoalType().name(),
                 typeDataJson,
-                userContextService.getPromptSummary(goal.getUser().getId()) + "\n" + context
+                userContextService.getPromptSummary(userId) + "\n" + context
+                        + GoalDesignBrain.block(brain)
                         + "\n목표 기간: " + goal.getStartDate() + "~" + goal.getTargetDate()
         );
+        Long eventId = goalDesignBrain.record(userId, goal.getTitle(), brain, aiRaw, System.currentTimeMillis() - started, goalId);
 
         List<ActionCandidateGroupResponse> result = parseAndSaveCandidates(aiRaw, goal);
+        result.forEach(g -> g.setEventId(eventId));
         log.info("액션 후보 {}세트 생성 완료: {}", result.size(), goal.getTitle());
         return result;
     }
@@ -340,6 +361,7 @@ public class ActionService {
                 .findByGoalIdAndStatusOrderByCandidateGroupIdAscSequenceOrderAsc(goalId, ActionStatus.CANDIDATE);
 
         AtomicInteger counter = new AtomicInteger(1);
+        Long eventId = candidates.isEmpty() ? null : goalDesignBrain.eventIdOf(goalId);
         return candidates.stream()
                 .collect(Collectors.groupingBy(Action::getCandidateGroupId, LinkedHashMap::new, Collectors.toList()))
                 .entrySet().stream()
@@ -349,6 +371,7 @@ public class ActionService {
                         .theme("후보 코스")
                         .description("")
                         .actions(entry.getValue().stream().map(ActionResponse::from).collect(Collectors.toList()))
+                        .eventId(eventId)
                         .build())
                 .collect(Collectors.toList());
     }
