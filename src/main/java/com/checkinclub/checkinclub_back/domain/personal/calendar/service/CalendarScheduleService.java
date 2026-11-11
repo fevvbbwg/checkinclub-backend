@@ -58,7 +58,7 @@ public class CalendarScheduleService {
                 scheduleRepository.saveAll(placed);
                 return;
             }
-            if (credentials.map(CalendarCredentials::autoRegisterEnabled).orElse(false)) {
+            if (credentials.map(CalendarScheduleService::mustSchedule).orElse(false)) {
                 throw error("AI가 실행 시간을 생성하지 못했습니다. 빈 시간을 확인하고 다시 설계해주세요.");
             }
             return;
@@ -80,6 +80,11 @@ public class CalendarScheduleService {
                     .accountVersion(credentials.map(CalendarCredentials::accountVersion).orElse(null)).build());
         }
         scheduleRepository.saveAll(pending);
+    }
+
+    // 자동 등록을 켰어도 연결이 끊기거나 동기화가 실패한 상태면 빈 시간을 알 수 없으니 코스 설계를 막지 않는다
+    static boolean mustSchedule(CalendarCredentials credentials) {
+        return credentials.autoRegisterEnabled() && credentials.status() == CalendarConnectionStatus.ACTIVE;
     }
 
     private List<CalendarSchedule> placeInFreeSlots(Action action, CalendarCredentials credentials) {
@@ -158,7 +163,7 @@ public class CalendarScheduleService {
         Goal goal = goalRepository.findById(goalId).orElseThrow(() -> error("목표를 찾을 수 없습니다."));
         List<CalendarSchedule> schedules = scheduleRepository.findByActionGoalIdOrderByStartsAtAsc(goalId);
         CalendarCredentials ownerConnection = persistenceService.readCredentials(goal.getUser().getId()).orElse(null);
-        if (ownerConnection != null && ownerConnection.autoRegisterEnabled() && goal.getStatus() == GoalStatus.GOAL_ACTIVE) {
+        if (ownerConnection != null && mustSchedule(ownerConnection) && goal.getStatus() == GoalStatus.GOAL_ACTIVE) {
             for (Action action : actionRepository.findByGoalIdAndStatus(goalId, ActionStatus.ACTIVE)) {
                 if (schedules.stream().noneMatch(s -> s.getAction().getId().equals(action.getId())
                         && s.getStartsAt().isAfter(Instant.now()))) {

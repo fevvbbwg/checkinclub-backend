@@ -115,7 +115,7 @@ public class CalendarPersistenceService {
                     connection.markRevoked();
                     connection.releaseSync();
                     notificationCommandService.notify(connection.getUser(), NotificationType.CALENDAR_RECONNECT,
-                            "Google 캘린더 재연결이 필요해요", "연결 권한이 만료되었습니다. 다시 연결해주세요.", "/calendar");
+                            "Google 캘린더 재연결이 필요해요", "연결 권한이 만료되었습니다. 다시 연결해주세요.", "/profile/calendar-settings");
                 });
     }
 
