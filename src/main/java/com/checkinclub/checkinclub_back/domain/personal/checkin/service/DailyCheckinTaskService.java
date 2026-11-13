@@ -41,19 +41,6 @@ public class DailyCheckinTaskService {
         createTasksForUserByDate(userId, todayKst());
     }
 
-    public void createTodayTasksForAllUsers() {
-        LocalDate today = todayKst();
-        List<User> users = userRepository.findAll();
-
-        int createdCount = 0;
-
-        for (User user : users) {
-            createdCount += createTasksForUserByDate(user.getId(), today);
-        }
-
-        log.info("오늘의 체크인 task 전체 생성 완료: 총 {}개", createdCount);
-    }
-
     /**
      * 특정 날짜 기준으로 사용자 task 생성
      * 생성된 개수 반환

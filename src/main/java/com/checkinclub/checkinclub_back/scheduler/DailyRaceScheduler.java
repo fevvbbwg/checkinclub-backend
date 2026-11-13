@@ -146,10 +146,16 @@ public class DailyRaceScheduler {
      * 오늘 task 생성
      */
     @Scheduled(cron = "0 5 0 * * ?", zone = "Asia/Seoul")
-    @Transactional
     public void generateTodayTasks() {
         log.info("[오늘 task 생성] 시작 - {}", LocalDate.now());
-        dailyCheckinTaskService.createTodayTasksForAllUsers();
+        // 한 사람이 실패해도 나머지는 만들어지도록 사용자마다 따로 처리한다
+        for (Long userId : userRepository.findAll().stream().map(User::getId).toList()) {
+            try {
+                dailyCheckinTaskService.createTodayTasksForUser(userId);
+            } catch (Exception e) {
+                log.warn("[오늘 task 생성] 실패 userId={}: {}", userId, e.getMessage());
+            }
+        }
         log.info("[오늘 task 생성] 완료");
     }
 
