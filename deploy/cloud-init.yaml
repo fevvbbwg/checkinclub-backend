@@ -1,13 +1,10 @@
 #cloud-config
-# 연구실 OpenStack 인스턴스 만들 때 "구성 → 사용자 정의 스크립트"에 통째로 붙여넣기.
-# 도커 설치 + 스왑 2GB까지 자동으로 한다. (ubuntu-24.04 이미지 기준, 방명록 배포 방식과 같음)
 package_update: true
 packages:
   - ca-certificates
   - curl
   - git
 write_files:
-  # OpenStack 내부망은 MTU가 1500보다 작아서, 도커 안에서 내려받기가 멈추는 걸 막는다.
   - path: /etc/docker/daemon.json
     content: |
       { "mtu": 1450 }
@@ -15,6 +12,5 @@ runcmd:
   - curl -fsSL https://get.docker.com | sh
   - usermod -aG docker ubuntu
   - systemctl enable --now docker
-  # Gradle 빌드 + Spring + PostgreSQL + MinIO가 2~4GB VM에서 죽지 않게 스왑 2GB
   - fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
   - echo '/swapfile none swap sw 0 0' >> /etc/fstab
