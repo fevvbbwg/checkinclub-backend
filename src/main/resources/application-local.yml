@@ -46,11 +46,7 @@ minio:
 
 # CORS 설정
 cors:
-  allowed-origins:
-    - http://localhost:3000
-    - http://localhost:3001
-    - http://localhost:3002
-    - http://127.0.0.1:3002
+  allowed-origins: http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:8084,http://127.0.0.1:3002
 
 # 로깅 설정
 logging:

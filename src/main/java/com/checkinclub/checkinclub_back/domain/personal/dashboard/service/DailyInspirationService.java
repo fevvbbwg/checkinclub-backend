@@ -62,9 +62,21 @@ public class DailyInspirationService {
         }
 
         int streak = user.getCurrentStreak() != null ? user.getCurrentStreak() : 0;
-        String aiAdvice = aiService.callAi(
-                buildAdvicePrompt(quote, author, user.getNickname(), streak, weekSuccessRate)
-        );
+        String aiAdvice;
+        try {
+            aiAdvice = aiService.callAi(
+                    buildAdvicePrompt(quote, author, user.getNickname(), streak, weekSuccessRate)
+            );
+        } catch (Exception e) {
+            log.warn("오늘의 AI 한마디 생성 실패. 기본 문구를 사용합니다. userId={}: {}", user.getId(), e.getMessage());
+            aiAdvice = "오늘의 첫걸음부터 시작해요. 작은 실천이 쌓이면 목표에 가까워집니다! 🏁";
+        }
+        if (aiAdvice == null || aiAdvice.isBlank()) {
+            aiAdvice = "오늘의 첫걸음부터 시작해요. 작은 실천이 쌓이면 목표에 가까워집니다! 🏁";
+        }
+        if (aiAdvice.length() > 2000) {
+            aiAdvice = aiAdvice.substring(0, 2000);
+        }
 
         DailyInspiration newInspiration = DailyInspiration.builder()
                 .user(user)
