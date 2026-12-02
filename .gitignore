@@ -46,3 +46,6 @@ graphify-out/
 # Local-only credentials; never commit
 application-local-secrets.yml
 .env.minio.local
+
+# 배포 비밀값
+deploy/.env

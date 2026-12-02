@@ -1,0 +1,61 @@
+# 학교 OpenStack VM용 운영 구성: 백엔드 + PostgreSQL + MinIO
+# 사용법: deploy/ 에서 `cp .env.example .env` 후 값 채우고 `docker compose up -d --build`
+# 외부에 열리는 포트는 백엔드 8082 하나뿐이다. (DB·MinIO는 컨테이너 내부망에서만 접근)
+services:
+  db:
+    image: postgres:14
+    container_name: checkin-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-check_in_club}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      TZ: Asia/Seoul
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      # 빈 DB로 처음 뜰 때만 스키마를 만든다
+      - ./db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_NAME:-check_in_club}"]
+      interval: 5s
+      retries: 20
+
+  minio:
+    image: chainguard/minio:latest  # 공식 minio/minio 이미지는 Docker Hub 배포 중단
+    container_name: checkin-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
+    volumes:
+      - minio_data:/data
+    # 외부에 포트를 열지 않는다. 이미지는 백엔드가 /images/** 로 대신 내려준다.
+    # 관리 콘솔만 VM 안에서 열림 (ssh -L 9001:localhost:9001 으로 접속)
+    ports:
+      - "127.0.0.1:9001:9001"
+
+  backend:
+    build: ..
+    image: checkinclub-backend:latest
+    container_name: checkin-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    env_file: .env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-check_in_club}
+      MINIO_ENDPOINT: http://minio:9000
+    volumes:
+      - uploads:/app/uploads
+    ports:
+      - "8082:8082"
+
+volumes:
+  db_data:
+  minio_data:
+  uploads:

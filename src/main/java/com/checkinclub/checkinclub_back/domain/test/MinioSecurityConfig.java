@@ -1,5 +1,6 @@
 package com.checkinclub.checkinclub_back.domain.test;
 
+import org.springframework.context.annotation.Profile;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -8,6 +9,8 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
 
+// 업로드 테스트용: 운영(prod)에서는 등록하지 않는다.
+@Profile("!prod")
 @Configuration
 @EnableWebSecurity
 public class MinioSecurityConfig {

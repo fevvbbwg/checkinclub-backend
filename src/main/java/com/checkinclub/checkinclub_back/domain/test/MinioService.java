@@ -54,24 +54,58 @@ public class MinioService {
         }
     }
 
+    /** 허용하는 이미지 확장자와 저장할 Content-Type */
+    public static final java.util.Map<String, String> IMAGE_TYPES = java.util.Map.of(
+            "jpg", "image/jpeg",
+            "jpeg", "image/jpeg",
+            "png", "image/png",
+            "webp", "image/webp",
+            "gif", "image/gif",
+            "heic", "image/heic"
+    );
+
+    private static String imageExtension(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "업로드할 파일이 없습니다.");
+        }
+        String original = file.getOriginalFilename();
+        String ext = original != null && original.contains(".")
+                ? original.substring(original.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT)
+                : "";
+        String contentType = file.getContentType();
+        if (!IMAGE_TYPES.containsKey(ext) || contentType == null || !contentType.startsWith("image/")
+                || contentType.contains("svg")) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "이미지 파일(jpg, png, webp, gif, heic)만 올릴 수 있습니다.");
+        }
+        return ext;
+    }
+
+    /** 이미지 프록시(/images/**)에서 쓰는 다운로드. 파일 이름은 호출하는 쪽에서 검증한다. */
+    public java.io.InputStream download(String objectName) throws Exception {
+        return minioClient.getObject(io.minio.GetObjectArgs.builder().bucket(bucketName).object(objectName).build());
+    }
+
+    public String bucketName() {
+        return bucketName;
+    }
+
     public String uploadFile(MultipartFile file) {
         if ("local".equalsIgnoreCase(storage)) {
             return localFiles.uploadCheckInImage(file).getImageUrl();
         }
+        // 이미지 파일만 받는다. (HTML·SVG 같은 파일을 올려 브라우저에서 실행되는 것을 막음)
+        String ext = imageExtension(file);
         try {
-            String original = file.getOriginalFilename();
-            String ext = "";
-            if (original != null && original.contains(".")) {
-                ext = original.substring(original.lastIndexOf('.'));
-            }
-            String fileName = UUID.randomUUID() + ext;
+            String fileName = UUID.randomUUID() + "." + ext;
 
             minioClient.putObject(
                     PutObjectArgs.builder()
                             .bucket(bucketName)
                             .object(fileName)
                             .stream(file.getInputStream(), file.getSize(), -1)
-                            .contentType(file.getContentType())
+                            .contentType(IMAGE_TYPES.get(ext))
                             .build()
             );
 
