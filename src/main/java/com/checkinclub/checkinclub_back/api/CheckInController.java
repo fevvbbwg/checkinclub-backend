@@ -28,7 +28,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/checkins")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class CheckInController {
 
     private final CheckInService checkInService;

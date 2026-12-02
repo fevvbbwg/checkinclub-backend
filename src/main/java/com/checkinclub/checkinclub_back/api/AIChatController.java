@@ -17,7 +17,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/ai-chat")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class AIChatController {
 
     private final AIChatService aiChatService;

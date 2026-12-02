@@ -7,6 +7,7 @@ import com.checkinclub.checkinclub_back.domain.personal.profile.repository.Profi
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.FindIdRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.FindPasswordRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.LoginRequest;
+import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.PasswordResetCodeRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.SignupRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.AdminUserResponse;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.response.FindIdResponse;
@@ -16,6 +17,7 @@ import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
 import com.checkinclub.checkinclub_back.global.security.CustomUserDetails;
 import com.checkinclub.checkinclub_back.global.security.JwtTokenProvider;
+import com.checkinclub.checkinclub_back.service.MailService;
 import com.checkinclub.checkinclub_back.domain.vehicle.VehicleLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -43,6 +45,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final MailService mailService;
     private final JwtTokenProvider jwtTokenProvider;
     private final AuthenticationManager authenticationManager;
     private final ProfileRepository profileRepository; // ⭐ 프로필 자동 생성을 위해 추가
@@ -143,14 +146,33 @@ public class UserService {
         User user = userRepository.findByNicknameAndPhone(request.getUserName(), normalizePhone(request.getPhone()))
                 .orElseThrow(() -> new RuntimeException("일치하는 회원 정보를 찾을 수 없습니다."));
 
-        return new FindIdResponse(user.getUsername());
+        return new FindIdResponse(maskUsername(user.getUsername()));
+    }
+
+    // 비밀번호 재설정 인증번호 발송. 회원 정보가 맞을 때만 보내고, 결과는 호출한 쪽에 알리지 않는다.
+    @Transactional(readOnly = true)
+    public void sendPasswordResetCode(PasswordResetCodeRequest request) {
+        userRepository.findByUsernameAndPhone(request.getUserId(), normalizePhone(request.getPhone()))
+                .filter(user -> user.getEmail() != null && !user.getEmail().isBlank())
+                .ifPresent(user -> {
+                    try {
+                        mailService.sendVerificationEmail(user.getEmail(), mailService.generateCode());
+                    } catch (Exception e) {
+                        log.error("비밀번호 재설정 메일 발송 실패: userId={}", user.getId(), e);
+                        throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "메일 발송에 실패했어요. 잠시 후 다시 시도해 주세요.");
+                    }
+                });
     }
 
     // 🏆 [에러 해결 3] UserController에서 찾는 resetPassword 메서드
     @Transactional
     public FindPasswordResponse resetPassword(FindPasswordRequest request) {
+        // 아이디·전화번호만으로는 바꿀 수 없다. 가입 이메일로 받은 인증번호가 맞아야 한다.
         User user = userRepository.findByUsernameAndPhone(request.getUserId(), normalizePhone(request.getPhone()))
-                .orElseThrow(() -> new RuntimeException("일치하는 회원 정보를 찾을 수 없습니다."));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "정보 또는 인증번호가 올바르지 않습니다."));
+        if (user.getEmail() == null || !mailService.verifyCode(user.getEmail(), request.getCode())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "정보 또는 인증번호가 올바르지 않습니다.");
+        }
 
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
 
@@ -263,5 +285,16 @@ public class UserService {
     }
     private String normalizePhone(String phone) {
         return phone == null ? null : phone.replaceAll("[^0-9]", "");
+    }
+
+    // 아이디 찾기 결과는 일부만 보여 준다. 예: checkin123 → che****23
+    private static String maskUsername(String username) {
+        if (username == null || username.length() <= 2) {
+            return "**";
+        }
+        int head = Math.min(3, username.length() / 3);
+        int tail = username.length() > 6 ? 2 : 0;
+        return username.substring(0, head) + "*".repeat(username.length() - head - tail)
+                + username.substring(username.length() - tail);
     }
 }

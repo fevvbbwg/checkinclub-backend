@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/users/context")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class UserContextController {
 
     private final UserContextService userContextService;

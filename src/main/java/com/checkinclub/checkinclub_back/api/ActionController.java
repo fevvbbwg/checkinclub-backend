@@ -49,6 +49,7 @@ public class ActionController {
     public ResponseEntity<ApiResponse<List<ActionResponse>>> createCustomActions(
             @PathVariable Long goalId,
             @RequestBody CustomActionsRequest request) {
+        calendarScheduleService.requireOwner(goalId, SecurityUtil.getCurrentUserId());
         List<ActionResponse> response = actionService.createCustomActions(goalId, request);
         return ResponseEntity.ok(
                 ApiResponse.raceSuccess(response, "내 코스를 만들었어요!")
@@ -69,6 +70,7 @@ public class ActionController {
     @GetMapping("/{goalId}/actions")
     public ResponseEntity<ApiResponse<List<ActionResponse>>> getActions(
             @PathVariable Long goalId) {
+        calendarScheduleService.requireOwner(goalId, SecurityUtil.getCurrentUserId());
         List<ActionResponse> response = actionService.getActionsByGoal(goalId);
         return ResponseEntity.ok(
                 ApiResponse.success(response, "오늘의 레이스 코스입니다.")
@@ -97,6 +99,7 @@ public class ActionController {
     @GetMapping("/{goalId}/actions/candidates")
     public ResponseEntity<ApiResponse<List<ActionCandidateGroupResponse>>> getCandidates(
             @PathVariable Long goalId) {
+        calendarScheduleService.requireOwner(goalId, SecurityUtil.getCurrentUserId());
         return ResponseEntity.ok(
                 ApiResponse.success(actionService.getCandidates(goalId), "레이스 코스 후보 목록입니다.")
         );

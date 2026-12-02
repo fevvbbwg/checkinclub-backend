@@ -18,6 +18,8 @@ import com.checkinclub.checkinclub_back.global.security.SecurityUtil;
 import com.checkinclub.checkinclub_back.domain.personal.userContext.dto.request.UserContextRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -26,7 +28,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/goals")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class GoalController {
 
     private final GoalService goalService;
@@ -125,6 +126,7 @@ public class GoalController {
 
     @GetMapping("/{goalId}")
     public ResponseEntity<ApiResponse<GoalResponse>> getGoal(@PathVariable("goalId") Long goalId) {
+        calendarScheduleService.requireOwner(goalId, SecurityUtil.getCurrentUserId());
         GoalResponse response = goalService.getGoalById(goalId);
         return ResponseEntity.ok(
                 ApiResponse.success(response)
@@ -134,6 +136,9 @@ public class GoalController {
     // 2. 특정 사용자의 목표 목록 조회 (GET /goals/users/{userId})
     @GetMapping("/users/{userId}")
     public ResponseEntity<List<GoalResponse>> getUserGoals(@PathVariable Long userId) {
+        if (!userId.equals(SecurityUtil.getCurrentUserId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "본인 목표만 조회할 수 있습니다.");
+        }
         return ResponseEntity.ok(goalService.getUserGoals(userId));
     }
 
@@ -222,6 +227,7 @@ public class GoalController {
     public ResponseEntity<ApiResponse<GoalAIHistoryResponse>> getGoalAIHistory(
             @PathVariable Long goalId
     ) {
+        calendarScheduleService.requireOwner(goalId, SecurityUtil.getCurrentUserId());
         GoalAIHistoryResponse response = aiDesignHistoryService.getGoalAIHistory(goalId);
         return ResponseEntity.ok(
                 ApiResponse.success(response, "AI 재설계 이력입니다.")

@@ -4,6 +4,7 @@ import com.checkinclub.checkinclub_back.domain.personal.goal.dto.response.GoalHi
 import com.checkinclub.checkinclub_back.domain.personal.goal.service.GoalMedalService;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.FindIdRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.FindPasswordRequest;
+import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.PasswordResetCodeRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.LoginRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.PushTokenRequest;
 import com.checkinclub.checkinclub_back.domain.personal.user.dto.request.SignupRequest;
@@ -49,6 +50,14 @@ public class UserController {
         return ApiResponse.success(response, "아이디 조회가 완료되었습니다.");
     }
 
+    // 비밀번호 재설정 1단계: 아이디·전화번호가 맞으면 가입 이메일로 인증번호 발송 (가입 여부는 응답으로 드러내지 않음)
+    @PostMapping("/reset-password/code")
+    public ApiResponse<Void> sendPasswordResetCode(@Valid @RequestBody PasswordResetCodeRequest request) {
+        userService.sendPasswordResetCode(request);
+        return ApiResponse.success(null, "정보가 맞다면 가입하신 이메일로 인증번호를 보냈어요.");
+    }
+
+    // 2단계: 인증번호 + 새 비밀번호
     @PostMapping("/reset-password")
     public ApiResponse<FindPasswordResponse> resetPassword(@Valid @RequestBody FindPasswordRequest request) {
         FindPasswordResponse response = userService.resetPassword(request);

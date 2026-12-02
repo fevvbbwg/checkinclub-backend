@@ -5,6 +5,7 @@ import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepo
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler;
@@ -20,6 +21,10 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
 
     private final JwtTokenProvider jwtTokenProvider;
     private final UserRepository userRepository;
+
+    // 소셜 로그인 성공 후 토큰을 붙여 돌려보낼 앱 주소 (배포 시 OAUTH2_APP_REDIRECT_URI로 지정)
+    @Value("${app.oauth2.redirect-uri:exp://10.0.2.2:8081}")
+    private String appRedirectUri;
     /*
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response, Authentication authentication) throws IOException {
@@ -114,7 +119,7 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
 
         // 4. 리다이렉트 URL 설정
 
-        String targetUrl = UriComponentsBuilder.fromUriString("exp://10.0.2.2:8081")
+        String targetUrl = UriComponentsBuilder.fromUriString(appRedirectUri)
                 .queryParam("token", accessToken)
                 .build().toUriString();
 

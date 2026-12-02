@@ -13,7 +13,6 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 @RequestMapping("/files")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class CheckInFileController {
 
     private final CheckInFileService checkInFileService;

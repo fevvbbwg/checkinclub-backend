@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/crew")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class CrewController {
 
     private final CrewCommandService crewCommandService;

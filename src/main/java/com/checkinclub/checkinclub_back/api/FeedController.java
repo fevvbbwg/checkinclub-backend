@@ -22,7 +22,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/feeds")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class FeedController {
 
     private final CheckInFeedQueryService checkInFeedQueryService;

@@ -15,7 +15,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/ai")
 @RequiredArgsConstructor
-@CrossOrigin(origins = "*")
 public class AISupervisorController {
 
     private final AIRecommendationService recommendationService;

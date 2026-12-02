@@ -14,6 +14,7 @@ import com.checkinclub.checkinclub_back.global.security.JwtTokenProvider;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder; // 추가된 임포트
@@ -27,6 +28,7 @@ import java.util.Map;
 @Tag(name = "Auth", description = "인증 관련 API")
 @RestController
 @RequestMapping("/api/auth")
+@Slf4j
 @RequiredArgsConstructor
 public class AuthController {
 
@@ -86,19 +88,24 @@ public class AuthController {
     @Operation(summary = "비밀번호 찾기 메일 발송")
     @PostMapping("/password-find")
     public ResponseEntity<String> sendCode(@RequestBody PasswordFindRequest request) {
-        try {
-            String code = mailService.generateCode();
-            mailService.sendVerificationEmail(request.getEmail(), code);
-            return ResponseEntity.ok("인증 메일이 발송되었습니다.");
-        } catch (Exception e) {
-            return ResponseEntity.status(500).body("메일 발송 실패: " + e.getMessage());
+        // 가입된 이메일에만 실제로 보내되, 응답은 같게 해서 가입 여부가 드러나지 않게 한다.
+        String email = request == null ? null : request.getEmail();
+        if (email != null && !email.isBlank() && userRepository.findByEmail(email.trim()).isPresent()) {
+            try {
+                mailService.sendVerificationEmail(email.trim(), mailService.generateCode());
+            } catch (Exception e) {
+                log.error("비밀번호 찾기 메일 발송 실패", e);
+                return ResponseEntity.status(500).body("메일 발송에 실패했어요. 잠시 후 다시 시도해 주세요.");
+            }
         }
+        return ResponseEntity.ok("가입된 이메일이라면 인증 메일이 발송됩니다.");
     }
 
     @Operation(summary = "인증 코드 검증")
     @PostMapping("/password-verify")
     public ResponseEntity<String> verifyCode(@RequestBody PasswordVerifyRequest request) {
-        if (mailService.verifyCode(request.getEmail(), request.getCode())) {
+        String email = request == null || request.getEmail() == null ? null : request.getEmail().trim();
+        if (request != null && mailService.verifyCode(email, request.getCode())) {
             return ResponseEntity.ok("인증에 성공했습니다.");
         } else {
             return ResponseEntity.badRequest().body("인증 코드가 일치하지 않습니다.");
