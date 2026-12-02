@@ -4,6 +4,9 @@ import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.DailyChec
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.DailyCheckinTaskRepository;
 import com.checkinclub.checkinclub_back.domain.personal.notification.enums.NotificationType;
 import com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService;
+import com.checkinclub.checkinclub_back.domain.personal.report.entity.PersonalReport;
+import com.checkinclub.checkinclub_back.domain.personal.report.service.PersonalReportService;
+import com.checkinclub.checkinclub_back.domain.personal.report.service.ReportNudge;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +17,7 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -25,7 +29,12 @@ public class NotificationScheduler {
     private final UserRepository userRepository;
     private final DailyCheckinTaskRepository dailyCheckinTaskRepository;
     private final NotificationCommandService notificationCommandService;
+    private final PersonalReportService reportService;
 
+    /**
+     * 12:00 체크인 현황.
+     * 리포트가 '내 시간대'를 찾아 둔 사람은 그 시간에 처방 알림을 받으므로 건너뛴다 (ReportNudgeScheduler).
+     */
     @Scheduled(cron = "0 0 12 * * *", zone = "Asia/Seoul")
     public void sendDailyCheckinStatus() {
         LocalDate today = LocalDate.now(KST);
@@ -33,6 +42,13 @@ public class NotificationScheduler {
 
         for (User user : users) {
             try {
+                boolean hasOwnSlot = reportService.latestCompletedWeekly(user.getId())
+                        .flatMap(r -> ReportNudge.reminderHour(r.getContent()))
+                        .isPresent();
+                if (hasOwnSlot) {
+                    continue;
+                }
+
                 List<DailyCheckinTask> tasks =
                         dailyCheckinTaskRepository.findByUserIdAndTaskDateOrderByCreatedAtAsc(user.getId(), today);
                 if (tasks.isEmpty()) {
@@ -47,39 +63,38 @@ public class NotificationScheduler {
 
                 long left = total - done;
                 String body = String.format("오늘 %d/%d 완료! 남은 %d개를 마저 인증해볼까요?", done, total, left);
-                notificationCommandService.notify(
-                        user,
-                        NotificationType.CHECKIN_STATUS,
-                        "오늘의 체크인 현황 🏁",
-                        body,
-                        "/main/MainScreen"
-                );
+                notificationCommandService.remindCheckin(user, "오늘의 체크인 현황 🏁", body);
             } catch (Exception e) {
                 log.warn("[알림] 체크인 현황 알림 실패 userId={}: {}", user.getId(), e.getMessage());
             }
         }
     }
 
+    /** 월 09:00 — 06:00 에 만든 지난주 리포트의 AI 한 줄 요약을 보낸다. 리포트가 없는 사람에겐 보내지 않는다 */
     @Scheduled(cron = "0 0 9 * * MON", zone = "Asia/Seoul")
     public void sendWeeklyAiReport() {
         List<User> users = userRepository.findAll();
+        int sent = 0;
 
         for (User user : users) {
             try {
-                Integer streakBox = user.getCurrentStreak();
-                int streak = streakBox == null ? 0 : streakBox;
-                String body = String.format(
-                        "지난주 퍼스널 리포트가 준비됐어요! 현재 연속 %d일 — 나의 유형과 처방을 확인해보세요.", streak);
+                Optional<PersonalReport> report = reportService.lastWeekReport(user.getId());
+                if (report.isEmpty()) {
+                    continue;
+                }
+                ReportNudge.Message msg = ReportNudge.weeklyArrived(report.get());
                 notificationCommandService.notify(
                         user,
                         NotificationType.AI_REPORT,
-                        "이번 주 AI 분석 리포트 도착",
-                        body,
-                        "/report"
+                        msg.title(),
+                        msg.body(),
+                        "/report/" + report.get().getId()
                 );
+                sent++;
             } catch (Exception e) {
                 log.warn("[알림] AI 리포트 알림 실패 userId={}: {}", user.getId(), e.getMessage());
             }
         }
+        log.info("[알림] 주간 리포트 알림 {}명", sent);
     }
 }

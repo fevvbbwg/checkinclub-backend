@@ -22,6 +22,9 @@ public interface PersonalReportRepository extends JpaRepository<PersonalReport, 
 
     Optional<PersonalReport> findByUserIdAndTypeAndPeriodStart(Long userId, ReportType type, LocalDate periodStart);
 
+    Optional<PersonalReport> findFirstByUserIdAndTypeAndPeriodStartBetweenOrderByPeriodStartDesc(
+            Long userId, ReportType type, LocalDate from, LocalDate to);
+
     Optional<PersonalReport> findByGoalIdAndType(Long goalId, ReportType type);
 
     boolean existsByGoalIdAndType(Long goalId, ReportType type);

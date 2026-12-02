@@ -21,8 +21,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 퍼스널 리포트 — 주간 리포트와 완주 리포트를 만들고 보관한다.
@@ -202,9 +204,14 @@ public class PersonalReportService {
 
     /** 지난주 리포트를 아직 없는 사람에게만. 할 일이 하나도 없던 사람은 건너뛴다 */
     public boolean generateLastWeekIfMissing(Long userId) {
-        LocalDate start = LocalDate.now(ReportAnalyzer.KST)
-                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(1);
-        if (reportRepository.findByUserIdAndTypeAndPeriodStart(userId, ReportType.WEEKLY, start).isPresent()) {
+        LocalDate start = lastMonday();
+        // 그 주가 끝나기 전에 직접 받아 둔 '진행 중' 리포트는 한 주를 다 보지 못했으니 다시 쓴다.
+        // 다시 받아도 행은 그대로라 createdAt 은 처음 만든 때로 남는다
+        LocalDateTime weekOver = start.plusWeeks(1).atStartOfDay();
+        boolean complete = reportRepository.findByUserIdAndTypeAndPeriodStart(userId, ReportType.WEEKLY, start)
+                .filter(r -> r.getCreatedAt() == null || !r.getCreatedAt().isBefore(weekOver))
+                .isPresent();
+        if (complete) {
             return false;
         }
         PersonalReport report = generateWeekly(userId, start);
@@ -221,8 +228,32 @@ public class PersonalReportService {
                 .toList();
     }
 
-    public void generateRaceForBatch(Goal goal) {
-        generateRace(goal);
+    public PersonalReport generateRaceForBatch(Goal goal) {
+        return generateRace(goal);
+    }
+
+    // ───────────────────────────── 알림용 조회
+
+    /** 지난주(월~일) 리포트 */
+    @Transactional(readOnly = true)
+    public Optional<PersonalReport> lastWeekReport(Long userId) {
+        return reportRepository.findByUserIdAndTypeAndPeriodStart(userId, ReportType.WEEKLY, lastMonday());
+    }
+
+    /**
+     * 알림의 근거로 쓸 가장 최근의 '끝난 주' 리포트. 지난주 것이 없으면 그 전주 것까지 본다.
+     * 이번 주 진행 중 리포트는 며칠치뿐이라 쓰지 않는다.
+     */
+    @Transactional(readOnly = true)
+    public Optional<PersonalReport> latestCompletedWeekly(Long userId) {
+        LocalDate last = lastMonday();
+        return reportRepository.findFirstByUserIdAndTypeAndPeriodStartBetweenOrderByPeriodStartDesc(
+                userId, ReportType.WEEKLY, last.minusWeeks(1), last);
+    }
+
+    private static LocalDate lastMonday() {
+        return LocalDate.now(ReportAnalyzer.KST)
+                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(1);
     }
 
     // ───────────────────────────── 이름

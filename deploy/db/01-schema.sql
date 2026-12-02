@@ -1028,7 +1028,7 @@ CREATE TABLE public.notifications (
     title character varying(100) NOT NULL,
     deep_link character varying(200),
     body character varying(500) NOT NULL,
-    CONSTRAINT notifications_type_check CHECK (((type)::text = ANY ((ARRAY['AI_INTERVENTION'::character varying, 'AI_REPORT'::character varying, 'CHECKIN_CREATED'::character varying, 'CHECKIN_STATUS'::character varying, 'CREW_ACTIVITY'::character varying, 'COMMENT'::character varying, 'REACTION'::character varying, 'GOAL_CREATED'::character varying, 'CREW_CREATED'::character varying, 'COURSE_DESIGNED'::character varying, 'SYSTEM'::character varying, 'CALENDAR_RECONNECT'::character varying])::text[])))
+    CONSTRAINT notifications_type_check CHECK (((type)::text = ANY ((ARRAY['AI_INTERVENTION'::character varying, 'AI_REPORT'::character varying, 'CHECKIN_CREATED'::character varying, 'CHECKIN_STATUS'::character varying, 'CHECKIN_REMINDER'::character varying, 'CREW_ACTIVITY'::character varying, 'COMMENT'::character varying, 'REACTION'::character varying, 'GOAL_CREATED'::character varying, 'CREW_CREATED'::character varying, 'COURSE_DESIGNED'::character varying, 'SYSTEM'::character varying, 'CALENDAR_RECONNECT'::character varying])::text[])))
 );
 
 

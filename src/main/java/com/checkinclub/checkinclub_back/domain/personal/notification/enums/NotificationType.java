@@ -5,6 +5,7 @@ public enum NotificationType {
     AI_REPORT,
     CHECKIN_CREATED,
     CHECKIN_STATUS,
+    CHECKIN_REMINDER, // 예약 체크인 알림 (모닝 · 처방 시간대 · 정오 · 피트인). 하루 상한을 이 종류로 센다
     CREW_ACTIVITY,
     COMMENT,
     REACTION,

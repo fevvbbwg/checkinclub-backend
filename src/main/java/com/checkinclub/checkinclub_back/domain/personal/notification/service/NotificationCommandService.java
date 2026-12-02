@@ -11,11 +11,18 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.checkinclub.checkinclub_back.infra.notification.NotificationService;
 
+import java.time.LocalDate;
+
 @Service
 @RequiredArgsConstructor
 @Transactional
 @Slf4j
 public class NotificationCommandService {
+
+    /** 예약 체크인 알림은 하루 이만큼까지만 보낸다 (모닝 · 처방 시간대 · 정오 · 피트인 중 먼저 온 것) */
+    public static final int DAILY_REMINDER_CAP = 3;
+
+    private static final String HOME = "/main/MainScreen";
 
     private final NotificationRepository notificationRepository;
     private final NotificationService pushSender;
@@ -38,5 +45,19 @@ public class NotificationCommandService {
         if (recipient.getPushToken() != null) {
             pushSender.send(recipient.getPushToken(), title, body, deepLink == null ? "" : deepLink);
         }
+    }
+
+    /** 예약 체크인 알림. 오늘 이미 상한만큼 보냈으면 보내지 않고 false */
+    public boolean remindCheckin(User recipient, String title, String body) {
+        if (recipient == null) {
+            return false;
+        }
+        long sentToday = notificationRepository.countByUserIdAndTypeAndCreatedAtGreaterThanEqual(
+                recipient.getId(), NotificationType.CHECKIN_REMINDER, LocalDate.now().atStartOfDay());
+        if (sentToday >= DAILY_REMINDER_CAP) {
+            return false;
+        }
+        notify(recipient, NotificationType.CHECKIN_REMINDER, title, body, HOME);
+        return true;
     }
 }

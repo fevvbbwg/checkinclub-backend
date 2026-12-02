@@ -14,7 +14,7 @@ import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.Daily
 import com.checkinclub.checkinclub_back.domain.personal.checkin.service.DailyCheckinTaskService;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
-import com.checkinclub.checkinclub_back.infra.notification.NotificationService;
+import com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -38,7 +38,7 @@ public class DailyRaceScheduler {
     private final DelayedRaceTaskRepository delayedRaceTaskRepository;
     private final AIInterventionService aiInterventionService;
     private final DailyCheckinTaskService dailyCheckinTaskService;
-    private final NotificationService notificationService;
+    private final NotificationCommandService notificationCommandService;
 
     /**
      * 00:01
@@ -174,7 +174,6 @@ public class DailyRaceScheduler {
      * 모닝 브리핑
      */
     @Scheduled(cron = "0 0 8 * * ?", zone = "Asia/Seoul")
-    @Transactional(readOnly = true)
     public void morningBriefing() {
         log.info("[모닝 브리핑] 시작 - {}", LocalDate.now());
 
@@ -191,19 +190,26 @@ public class DailyRaceScheduler {
             int todayTaskCount = dailyCheckinTaskRepository
                     .findByUserIdAndTaskDateOrderByCreatedAtAsc(user.getId(), LocalDate.now())
                     .size();
+            if (todayTaskCount == 0) {
+                continue;
+            }
 
             log.info("모닝 브리핑 → {} | 오늘 task {}개 | 🔥 {}일 연속",
                     user.getUsername(),
                     todayTaskCount,
                     user.getCurrentStreak()
             );
-            notificationService.send(
-                    user.getPushToken(),
-                    "오늘 레이스를 달려볼까요?",
-                    "오늘 체크인 " + todayTaskCount + "개가 기다리고 있어요 🔥 " + user.getCurrentStreak() + "일 연속 중!",
-                    "/main/MainScreen"
-            );
-            briefingCount++;
+            int streak = user.getCurrentStreak() == null ? 0 : user.getCurrentStreak();
+            String body = streak > 0
+                    ? "오늘 체크인 " + todayTaskCount + "개가 기다리고 있어요 🔥 " + streak + "일 연속 중!"
+                    : "오늘 체크인 " + todayTaskCount + "개가 기다리고 있어요. 첫 칸부터 채워 볼까요?";
+            try {
+                if (notificationCommandService.remindCheckin(user, "오늘 레이스를 달려볼까요?", body)) {
+                    briefingCount++;
+                }
+            } catch (Exception e) {
+                log.warn("[모닝 브리핑] 알림 실패 userId={}: {}", user.getId(), e.getMessage());
+            }
         }
 
         log.info("[모닝 브리핑] 완료 — {}명에게 발송", briefingCount);
@@ -214,7 +220,6 @@ public class DailyRaceScheduler {
      * 아직 오늘 task를 하나도 완료하지 않은 사용자에게 경고
      */
     @Scheduled(cron = "0 0 22 * * ?", zone = "Asia/Seoul")
-    @Transactional(readOnly = true)
     public void pitStopWarning() {
         log.info("[피트인 경고] 시작 - {}", LocalDate.now());
 
@@ -238,13 +243,15 @@ public class DailyRaceScheduler {
                         user.getUsername(),
                         user.getEnergy()
                 );
-                notificationService.send(
-                        user.getPushToken(),
-                        "오늘 체크인을 아직 안 했어요",
-                        "자기 전에 딱 한 번만 완료 꾹! 눌러볼까요?",
-                        "/main/MainScreen"
-                );
-                warningCount++;
+                try {
+                    if (notificationCommandService.remindCheckin(user,
+                            "오늘 체크인을 아직 안 했어요",
+                            "자기 전에 딱 한 번만 완료 꾹! 눌러볼까요?")) {
+                        warningCount++;
+                    }
+                } catch (Exception e) {
+                    log.warn("[피트인 경고] 알림 실패 userId={}: {}", user.getId(), e.getMessage());
+                }
             }
         }
 
