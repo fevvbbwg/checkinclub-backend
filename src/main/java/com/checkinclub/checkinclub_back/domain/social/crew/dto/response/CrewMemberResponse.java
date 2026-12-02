@@ -35,4 +35,10 @@ public class CrewMemberResponse {
         response.courseActions = actions;
         return response;
     }
+
+    // 일반 사용자에게 보내는 응답에서는 로그인 아이디를 뺀다. 관리자 화면만 아이디를 본다.
+    public CrewMemberResponse withoutLoginId() {
+        this.username = null;
+        return this;
+    }
 }

@@ -88,7 +88,9 @@ public class CrewQueryController {
 
     @GetMapping("/{crewId}/members")
     public ResponseEntity<List<CrewMemberResponse>> getCrewMembers(@PathVariable Long crewId) {
-        return ResponseEntity.ok(crewQueryService.getCrewMembers(crewId));
+        return ResponseEntity.ok(crewQueryService.getCrewMembers(crewId).stream()
+                .map(CrewMemberResponse::withoutLoginId)
+                .toList());
     }
 
     @GetMapping("/{crewId}/members/{userId}/race")
