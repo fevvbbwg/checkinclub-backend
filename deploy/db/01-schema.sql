@@ -1399,7 +1399,9 @@ CREATE TABLE public.users (
     ai_training_consent boolean DEFAULT false NOT NULL,
     ai_training_consented_at timestamp without time zone,
     chat_learning boolean DEFAULT true NOT NULL,
-    vehicle_color character varying(16)
+    vehicle_color character varying(16),
+    notify_checkin boolean DEFAULT true NOT NULL,
+    notify_report boolean DEFAULT true NOT NULL
 );
 
 

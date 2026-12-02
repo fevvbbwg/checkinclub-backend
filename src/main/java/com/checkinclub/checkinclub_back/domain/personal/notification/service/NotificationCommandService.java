@@ -47,9 +47,18 @@ public class NotificationCommandService {
         }
     }
 
-    /** 예약 체크인 알림. 오늘 이미 상한만큼 보냈으면 보내지 않고 false */
+    /** 리포트 알림. 사용자가 꺼 두었으면 보내지 않고 false */
+    public boolean notifyReport(User recipient, String title, String body, String deepLink) {
+        if (recipient == null || !recipient.isNotifyReport()) {
+            return false;
+        }
+        notify(recipient, NotificationType.AI_REPORT, title, body, deepLink);
+        return true;
+    }
+
+    /** 예약 체크인 알림. 꺼 두었거나 오늘 이미 상한만큼 보냈으면 보내지 않고 false */
     public boolean remindCheckin(User recipient, String title, String body) {
-        if (recipient == null) {
+        if (recipient == null || !recipient.isNotifyCheckin()) {
             return false;
         }
         long sentToday = notificationRepository.countByUserIdAndTypeAndCreatedAtGreaterThanEqual(

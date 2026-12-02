@@ -1,7 +1,6 @@
 package com.checkinclub.checkinclub_back.scheduler;
 
 import com.checkinclub.checkinclub_back.domain.personal.goal.entity.Goal;
-import com.checkinclub.checkinclub_back.domain.personal.notification.enums.NotificationType;
 import com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService;
 import com.checkinclub.checkinclub_back.domain.personal.report.entity.PersonalReport;
 import com.checkinclub.checkinclub_back.domain.personal.report.service.PersonalReportService;
@@ -72,8 +71,7 @@ public class PersonalReportScheduler {
             ReportNudge.Message msg = ReportNudge.raceArrived(report);
             // 배치는 트랜잭션 밖이라 goal.getUser() 프록시를 건드리지 않고 다시 읽는다
             userRepository.findById(goal.getUser().getId()).ifPresent(user ->
-                    notificationCommandService.notify(user, NotificationType.AI_REPORT,
-                            msg.title(), msg.body(), "/report/" + report.getId()));
+                    notificationCommandService.notifyReport(user, msg.title(), msg.body(), "/report/" + report.getId()));
         } catch (Exception e) {
             log.warn("[리포트] 완주 리포트 알림 실패 goalId={}: {}", goal.getId(), e.getMessage());
         }

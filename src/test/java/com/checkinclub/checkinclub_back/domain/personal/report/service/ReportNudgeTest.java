@@ -51,6 +51,9 @@ class ReportNudgeTest {
         assertThat(ReportNudge.reminderHour(content(true, bands(0, 0, 0, 0, 0), DAYS, List.of(), List.of())))
                 .isEmpty();
         assertThat(ReportNudge.reminderHour(null)).isEmpty();
+        // 체크인 2번으로는 시간대를 말하지 않는다 (분석기와 같은 기준 3번)
+        assertThat(ReportNudge.reminderHour(content(true, bands(0, 0, 1, 1, 0), DAYS, List.of(), List.of())))
+                .isEmpty();
     }
 
     @Test

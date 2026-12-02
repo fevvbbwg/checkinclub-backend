@@ -34,9 +34,13 @@ public final class ReportNudge {
 
     private static final int MIN_DAY_TASKS = 2;
 
+    /** 시간대를 말하려면 체크인이 이만큼은 있어야 한다 (ReportAnalyzer.MIN_BAND_CHECKINS 와 같다) */
+    private static final int MIN_BAND_CHECKINS = ReportAnalyzer.MIN_BAND_CHECKINS;
+
     /** 체크인을 가장 많이 한 시간대. 기록이 모자라면 비어 있다 */
     public static Optional<TimeBand> topBand(ReportContent c) {
         if (c == null || !c.enoughData() || c.timeBands() == null) return Optional.empty();
+        if (c.timeBands().stream().mapToInt(TimeBand::count).sum() < MIN_BAND_CHECKINS) return Optional.empty();
         return c.timeBands().stream()
                 .filter(b -> b.count() > 0)
                 .max(Comparator.comparingInt(TimeBand::count));

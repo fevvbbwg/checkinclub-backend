@@ -126,6 +126,16 @@ public class User extends BaseEntity {
     @Column(name = "push_token", length = 200)
     private String pushToken;
 
+    /** 예약 체크인 알림 (모닝 · 내 시간대 · 정오 · 피트인) */
+    @Column(name = "notify_checkin", nullable = false)
+    @Builder.Default
+    private boolean notifyCheckin = true;
+
+    /** 리포트 알림 (주간 리포트 도착 · 목요일 중간 점검 · 완주 리포트) */
+    @Column(name = "notify_report", nullable = false)
+    @Builder.Default
+    private boolean notifyReport = true;
+
     // --- 비즈니스 로직 ---
 
     public void updatePushToken(String pushToken) {

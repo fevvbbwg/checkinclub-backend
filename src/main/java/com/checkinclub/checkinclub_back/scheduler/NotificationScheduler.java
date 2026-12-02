@@ -2,9 +2,8 @@ package com.checkinclub.checkinclub_back.scheduler;
 
 import com.checkinclub.checkinclub_back.domain.personal.checkin.entity.DailyCheckinTask;
 import com.checkinclub.checkinclub_back.domain.personal.checkin.repository.DailyCheckinTaskRepository;
-import com.checkinclub.checkinclub_back.domain.personal.notification.enums.NotificationType;
 import com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService;
-import com.checkinclub.checkinclub_back.domain.personal.report.entity.PersonalReport;
+import com.checkinclub.checkinclub_back.domain.personal.notification.service.ReportNudgeService;
 import com.checkinclub.checkinclub_back.domain.personal.report.service.PersonalReportService;
 import com.checkinclub.checkinclub_back.domain.personal.report.service.ReportNudge;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
@@ -17,7 +16,6 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -30,6 +28,7 @@ public class NotificationScheduler {
     private final DailyCheckinTaskRepository dailyCheckinTaskRepository;
     private final NotificationCommandService notificationCommandService;
     private final PersonalReportService reportService;
+    private final ReportNudgeService nudges;
 
     /**
      * 12:00 체크인 현황.
@@ -73,24 +72,10 @@ public class NotificationScheduler {
     /** 월 09:00 — 06:00 에 만든 지난주 리포트의 AI 한 줄 요약을 보낸다. 리포트가 없는 사람에겐 보내지 않는다 */
     @Scheduled(cron = "0 0 9 * * MON", zone = "Asia/Seoul")
     public void sendWeeklyAiReport() {
-        List<User> users = userRepository.findAll();
         int sent = 0;
-
-        for (User user : users) {
+        for (User user : userRepository.findAll()) {
             try {
-                Optional<PersonalReport> report = reportService.lastWeekReport(user.getId());
-                if (report.isEmpty()) {
-                    continue;
-                }
-                ReportNudge.Message msg = ReportNudge.weeklyArrived(report.get());
-                notificationCommandService.notify(
-                        user,
-                        NotificationType.AI_REPORT,
-                        msg.title(),
-                        msg.body(),
-                        "/report/" + report.get().getId()
-                );
-                sent++;
+                if (nudges.weeklyArrived(user).isPresent()) sent++;
             } catch (Exception e) {
                 log.warn("[알림] AI 리포트 알림 실패 userId={}: {}", user.getId(), e.getMessage());
             }
