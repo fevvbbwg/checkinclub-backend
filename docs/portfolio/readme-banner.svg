@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-labelledby="title desc">
+  <title id="title">CheckInClub backend</title>
+  <desc id="desc">The shared API and data layer for the mobile app and admin web.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#101d34"/><stop offset="1" stop-color="#173f60"/></linearGradient>
+    <linearGradient id="accent" x2="1" y2="1"><stop stop-color="#2ec7b7"/><stop offset="1" stop-color="#74a8ff"/></linearGradient>
+  </defs>
+  <rect width="1200" height="320" rx="24" fill="url(#bg)"/>
+  <g stroke="#b0d9f4" stroke-opacity=".1"><path d="M0 80h1200M0 160h1200M0 240h1200M80 0v320M160 0v320M240 0v320M320 0v320M400 0v320M480 0v320M560 0v320M640 0v320M720 0v320M800 0v320M880 0v320M960 0v320M1040 0v320M1120 0v320"/></g>
+  <rect x="66" y="61" width="57" height="57" rx="17" fill="#ff385d"/>
+  <path d="m82 88 11 11 17-21" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="141" y="96" fill="#8be1d6" font-size="19" font-family="Arial, sans-serif" font-weight="700" letter-spacing="4">02  /  API &amp; DATA</text>
+  <text x="64" y="190" fill="#fff" font-size="66" font-family="Arial, sans-serif" font-weight="800" letter-spacing="-2">CheckInClub</text>
+  <text x="68" y="236" fill="#d3e1ee" font-size="23" font-family="Arial, sans-serif">One source of truth for the app and admin web.</text>
+  <path d="M876 107h60m92 0h55M982 144v55" fill="none" stroke="url(#accent)" stroke-width="4" stroke-linecap="round" stroke-dasharray="7 8"/>
+  <rect x="777" y="65" width="100" height="84" rx="18" fill="#223e59" stroke="#5385a1"/>
+  <rect x="936" y="52" width="92" height="105" rx="20" fill="url(#accent)"/>
+  <rect x="1083" y="65" width="87" height="84" rx="18" fill="#223e59" stroke="#5385a1"/>
+  <text x="827" y="114" text-anchor="middle" fill="#fff" font-size="20" font-family="Arial, sans-serif" font-weight="700">APP</text>
+  <text x="982" y="113" text-anchor="middle" fill="#122f49" font-size="23" font-family="Arial, sans-serif" font-weight="800">API</text>
+  <text x="1127" y="114" text-anchor="middle" fill="#fff" font-size="17" font-family="Arial, sans-serif" font-weight="700">ADMIN</text>
+  <ellipse cx="982" cy="209" rx="66" ry="18" fill="#2e7292"/><path d="M916 209v53c0 10 30 18 66 18s66-8 66-18v-53" fill="#24516e" stroke="#63b3c4" stroke-width="2"/><ellipse cx="982" cy="209" rx="66" ry="18" fill="#427e9b" stroke="#79c7d3" stroke-width="2"/>
+  <text x="982" y="249" text-anchor="middle" fill="#e7fdff" font-size="17" font-family="Arial, sans-serif" font-weight="700">DATA</text>
+</svg>
