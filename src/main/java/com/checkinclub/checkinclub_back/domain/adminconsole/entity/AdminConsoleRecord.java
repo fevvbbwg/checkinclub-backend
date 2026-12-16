@@ -2,7 +2,6 @@ package com.checkinclub.checkinclub_back.domain.adminconsole.entity;
 
 import com.checkinclub.checkinclub_back.global.common.BaseEntity;
 import jakarta.persistence.*;
-import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -47,7 +46,4 @@ public class AdminConsoleRecord extends BaseEntity {
 
     @Column(columnDefinition = "TEXT")
     private String metadata;
-
-    @Column(name = "resolution_at")
-    private LocalDateTime resolutionAt;
 }

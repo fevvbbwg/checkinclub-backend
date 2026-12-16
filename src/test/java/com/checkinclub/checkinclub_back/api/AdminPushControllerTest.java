@@ -7,8 +7,6 @@ import com.checkinclub.checkinclub_back.domain.personal.notification.enums.Notif
 import com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService;
 import com.checkinclub.checkinclub_back.domain.personal.user.entity.User;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
-import com.checkinclub.checkinclub_back.infra.notification.NotificationService;
-import com.checkinclub.checkinclub_back.domain.social.CrewMember.repository.CrewMemberRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,31 +31,27 @@ class AdminPushControllerTest {
     @Mock NotificationCommandService notifications;
     @Mock AdminConsoleRecordRepository records;
     @Mock AdminRecordRealtimeService realtime;
-    @Mock CrewMemberRepository crewMembers;
-    @Mock NotificationService pushSender;
     @InjectMocks AdminPushController controller;
 
     @AfterEach void clearSecurityContext() { SecurityContextHolder.clearContext(); }
 
-    @Test void recordsExpoTicketAcceptanceAndInAppNotification() {
+    @Test void sendsOnlyToActiveTokenRecipientsAndRecordsPushAndAuditWithoutCallingExpoDirectly() {
         User recipient = User.builder().id(12L).username("test-recipient").email("test@example.local")
                 .nickname("Test Recipient").role("ROLE_USER").status("ACTIVE").pushToken("ExponentPushToken[test]").build();
         when(users.findAllByStatusAndPushTokenStartingWith("ACTIVE", "ExponentPushToken")).thenReturn(List.of(recipient));
         when(records.save(any(AdminConsoleRecord.class))).thenAnswer(call -> call.getArgument(0));
-        when(pushSender.sendWithTicket("ExponentPushToken[test]", "Test title", "Test body", "/feed")).thenReturn(true);
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("codex-test-admin", "", List.of()));
 
         var response = controller.send(new AdminPushController.PushInput("  Test title  ", "  Test body  ", "  /feed  "));
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        verify(notifications).notifyInApp(recipient, NotificationType.SYSTEM, "Test title", "Test body", "/feed");
-        assertEquals(1, response.getBody().getData().get("acceptedCount"));
+        verify(notifications).notify(recipient, NotificationType.SYSTEM, "Test title", "Test body", "/feed");
         ArgumentCaptor<AdminConsoleRecord> saved = ArgumentCaptor.forClass(AdminConsoleRecord.class);
         verify(records, times(2)).save(saved.capture());
         assertEquals("PUSH", saved.getAllValues().get(0).getRecordType());
-        assertEquals("EXPO_ACCEPTED", saved.getAllValues().get(0).getStatus());
-        assertEquals("scope=ALL, recipients=1, expoAccepted=1, expoFailed=0", saved.getAllValues().get(0).getMetadata());
+        assertEquals("REQUESTED", saved.getAllValues().get(0).getStatus());
+        assertEquals("scope=ALL, recipients=1", saved.getAllValues().get(0).getMetadata());
         assertEquals("ADMIN_AUDIT", saved.getAllValues().get(1).getRecordType());
         verify(realtime).publishAfterCommit("PUSH", null);
         verify(realtime).publishAfterCommit("ADMIN_AUDIT", null);
@@ -67,6 +61,6 @@ class AdminPushControllerTest {
     @Test void rejectsBlankPushBeforeLookingUpRecipientsOrSending() {
         assertThrows(IllegalArgumentException.class,
                 () -> controller.send(new AdminPushController.PushInput(" ", "body", "")));
-        verifyNoInteractions(users, notifications, records, realtime, pushSender);
+        verifyNoInteractions(users, notifications, records, realtime);
     }
 }

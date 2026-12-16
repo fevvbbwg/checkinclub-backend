@@ -14,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Locale;
-import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -75,13 +74,7 @@ public class AdminConsoleRecordService {
         AdminConsoleRecord row = repository.findById(id).orElseThrow(() -> new IllegalArgumentException("관리자 데이터를 찾을 수 없습니다."));
         if (input.title() != null && !input.title().isBlank()) row.setTitle(input.title().trim());
         if (input.content() != null) row.setContent(input.content());
-        if (input.status() != null) {
-            String nextStatus = input.status().trim();
-            if ("REPORT".equals(row.getRecordType()) && List.of("RESOLVED", "CLOSED").contains(nextStatus.toUpperCase(Locale.ROOT)) && row.getResolutionAt() == null) {
-                row.setResolutionAt(LocalDateTime.now());
-            }
-            row.setStatus(nextStatus);
-        }
+        if (input.status() != null) row.setStatus(input.status().trim());
         if (input.priority() != null) row.setPriority(input.priority().trim());
         if (input.assignee() != null) row.setAssignee(input.assignee().trim());
         if (input.relatedId() != null) row.setRelatedId(input.relatedId());

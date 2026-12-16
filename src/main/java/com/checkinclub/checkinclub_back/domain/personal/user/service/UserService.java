@@ -53,15 +53,12 @@ public class UserService {
 
     @Transactional
     public UserResponse createUser(SignupRequest signupRequest) {
-        if (userRepository.existsByUsername(signupRequest.getUsername())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 사용 중인 아이디입니다.");
-        }
-        if (userRepository.existsByEmail(signupRequest.getEmail())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 사용 중인 이메일입니다.");
-        }
-
         try {
             log.info("회원가입 시도: username={}, email={}", signupRequest.getUsername(), signupRequest.getEmail());
+
+            if (userRepository.existsByUsername(signupRequest.getUsername())) {
+                throw new RuntimeException("이미 존재하는 사용자 이름입니다.");
+            }
 
             // 1. 유저 정보 저장
             User user = User.builder()

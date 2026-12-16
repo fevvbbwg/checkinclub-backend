@@ -49,3 +49,6 @@ application-local-secrets.yml
 
 # 배포 비밀값
 deploy/.env
+# Local database exports and user-derived development rows
+db/full_dump.sql
+scripts/sample_data_*.sql

@@ -7,7 +7,6 @@ import com.checkinclub.checkinclub_back.domain.personal.notification.enums.Notif
 import com.checkinclub.checkinclub_back.domain.personal.notification.service.NotificationCommandService;
 import com.checkinclub.checkinclub_back.domain.personal.user.repository.UserRepository;
 import com.checkinclub.checkinclub_back.domain.social.CrewMember.repository.CrewMemberRepository;
-import com.checkinclub.checkinclub_back.infra.notification.NotificationService;
 import com.checkinclub.checkinclub_back.global.common.response.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -25,7 +24,6 @@ public class AdminPushController {
     private final AdminConsoleRecordRepository records;
     private final AdminRecordRealtimeService realtime;
     private final CrewMemberRepository crewMembers;
-    private final NotificationService pushSender;
 
     @GetMapping("/readiness")
     public ResponseEntity<ApiResponse<PushReadiness>> readiness() {
@@ -59,20 +57,14 @@ public class AdminPushController {
                     .distinct().toList();
             default -> throw new IllegalArgumentException("발송 대상 유형이 올바르지 않습니다.");
         };
-        String deepLink = input.deepLink() == null ? "" : input.deepLink().trim();
-        int accepted = 0;
-        for (var user : recipients) {
-            notifications.notifyInApp(user, NotificationType.SYSTEM, input.title().trim(), input.body().trim(), deepLink);
-            if (pushSender.sendWithTicket(user.getPushToken(), input.title().trim(), input.body().trim(), deepLink)) accepted++;
-        }
-        int failed = recipients.size() - accepted;
+        recipients.forEach(user -> notifications.notify(user, NotificationType.SYSTEM, input.title().trim(), input.body().trim(), input.deepLink() == null ? "" : input.deepLink().trim()));
         AdminConsoleRecord log = new AdminConsoleRecord();
         log.setRecordType("PUSH"); log.setTitle(input.title().trim()); log.setContent(input.body().trim());
-        log.setStatus(recipients.isEmpty() ? "NO_RECIPIENTS" : failed == 0 ? "EXPO_ACCEPTED" : accepted == 0 ? "EXPO_FAILED" : "PARTIAL"); log.setActorName(org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName());
-        log.setMetadata("scope=" + effectiveScope + ", recipients=" + recipients.size() + ", expoAccepted=" + accepted + ", expoFailed=" + failed); records.save(log); realtime.publishAfterCommit("PUSH", log.getId());
+        log.setStatus("REQUESTED"); log.setActorName(org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getName());
+        log.setMetadata("scope=" + effectiveScope + ", recipients=" + recipients.size()); records.save(log); realtime.publishAfterCommit("PUSH", log.getId());
         AdminConsoleRecord audit = new AdminConsoleRecord(); audit.setRecordType("ADMIN_AUDIT"); audit.setTitle("푸시 발송 · " + input.title().trim());
         audit.setContent("대상 " + effectiveScope + " · 수신 요청 " + recipients.size() + "명"); audit.setStatus("RECORDED"); audit.setActorName(log.getActorName()); audit.setRelatedId(log.getId()); records.save(audit); realtime.publishAfterCommit("ADMIN_AUDIT", audit.getId()); realtime.publishAfterCommit("USER_ACTIVITY", null);
-        return ResponseEntity.ok(ApiResponse.success(Map.of("recipientCount", recipients.size(), "acceptedCount", accepted, "failedCount", failed), "Expo 푸시 요청 결과를 기록했습니다."));
+        return ResponseEntity.ok(ApiResponse.success(Map.of("recipientCount", recipients.size()), "푸시 알림 요청을 처리했습니다."));
     }
 
     private static Long requiredTarget(Long id, String label) {

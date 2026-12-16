@@ -28,13 +28,6 @@ public class NotificationCommandService {
     private final NotificationService pushSender;
 
     public void notify(User recipient, NotificationType type, String title, String body, String deepLink) {
-        notifyInApp(recipient, type, title, body, deepLink);
-        if (recipient != null && recipient.getPushToken() != null) {
-            pushSender.send(recipient.getPushToken(), title, body, deepLink == null ? "" : deepLink);
-        }
-    }
-
-    public void notifyInApp(User recipient, NotificationType type, String title, String body, String deepLink) {
         if (recipient == null) {
             return;
         }
@@ -49,6 +42,9 @@ public class NotificationCommandService {
                         .build()
         );
 
+        if (recipient.getPushToken() != null) {
+            pushSender.send(recipient.getPushToken(), title, body, deepLink == null ? "" : deepLink);
+        }
     }
 
     /** 리포트 알림. 사용자가 꺼 두었으면 보내지 않고 false */
