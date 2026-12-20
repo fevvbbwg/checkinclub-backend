@@ -39,6 +39,21 @@ public interface CheckInRepository extends JpaRepository<CheckIn, Long> {
 
     long countByCheckinDate(LocalDate checkinDate);
 
+    @Query("SELECT COUNT(c) FROM CheckIn c WHERE c.checkinDate BETWEEN :from AND :to")
+    long countCheckinsBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    @Query("SELECT COUNT(DISTINCT c.user.id) FROM CheckIn c WHERE c.checkinDate BETWEEN :from AND :to")
+    long countDistinctUsersByCheckinDateBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    @Query("""
+            SELECT c.checkinDate, COUNT(c), COUNT(DISTINCT c.user.id)
+            FROM CheckIn c
+            WHERE c.checkinDate BETWEEN :from AND :to
+            GROUP BY c.checkinDate
+            ORDER BY c.checkinDate
+            """)
+    List<Object[]> countCheckinsAndUsersByDateBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
     @Query("SELECT c.checkinDate, COUNT(c) FROM CheckIn c WHERE c.checkinDate BETWEEN :startDate AND :endDate GROUP BY c.checkinDate ORDER BY c.checkinDate")
     List<Object[]> countByCheckinDateBetween(
             @Param("startDate") LocalDate startDate,

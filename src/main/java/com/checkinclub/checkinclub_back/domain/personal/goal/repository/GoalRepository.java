@@ -12,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Repository
@@ -25,6 +26,40 @@ public interface GoalRepository  extends JpaRepository<Goal, Long> {
     long countByStatus(GoalStatus status);
 
     long countByStatusNot(GoalStatus status);
+
+    long countByStatusAndTargetDateBefore(GoalStatus status, LocalDate date);
+
+    long countByStatusAndCompletedAtGreaterThanEqualAndCompletedAtLessThan(
+            GoalStatus status, LocalDateTime fromInclusive, LocalDateTime toExclusive);
+
+    @Query("""
+            SELECT g.startDate,
+                   COUNT(g),
+                   SUM(CASE WHEN g.status = com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus.COMPLETED THEN 1L ELSE 0L END),
+                   SUM(CASE WHEN g.status = com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus.PAUSED THEN 1L ELSE 0L END)
+            FROM Goal g
+            WHERE g.startDate BETWEEN :from AND :to
+              AND g.status <> com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus.DELETED
+            GROUP BY g.startDate
+            ORDER BY g.startDate
+            """)
+    List<Object[]> countGoalCohortByStartDateBetween(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    @Query("""
+            SELECT g.completedAt AS completedAt
+            FROM Goal g
+            WHERE g.status = com.checkinclub.checkinclub_back.domain.personal.goal.enums.GoalStatus.COMPLETED
+              AND g.completedAt >= :fromInclusive
+              AND g.completedAt < :toExclusive
+            ORDER BY g.completedAt
+            """)
+    List<GoalCompletedAtRow> findCompletionsBetween(
+            @Param("fromInclusive") LocalDateTime fromInclusive,
+            @Param("toExclusive") LocalDateTime toExclusive);
+
+    interface GoalCompletedAtRow {
+        LocalDateTime getCompletedAt();
+    }
 
 
     List<Goal> findByUserIdAndStatus(Long userId, GoalStatus status);
