@@ -46,7 +46,7 @@ public class DailyCheckinTaskService {
      * 생성된 개수 반환
      */
     public int createTasksForUserByDate(Long userId, LocalDate taskDate) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
 
         List<Action> activeActions = actionRepository.findByUserIdAndStatus(userId, ActionStatus.ACTIVE);
