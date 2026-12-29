@@ -18,7 +18,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -62,7 +61,7 @@ class AdminStatsOperationsIntegrationTest {
                 .startDate(from)
                 .targetDate(today)
                 .status(GoalStatus.COMPLETED)
-                .completedAt(LocalDateTime.now())
+                .completedAt(today.atTime(12, 0))
                 .build());
 
         Action action = actions.saveAndFlush(Action.builder()
