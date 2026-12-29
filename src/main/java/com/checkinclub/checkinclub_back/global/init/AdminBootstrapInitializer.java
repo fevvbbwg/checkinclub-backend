@@ -49,8 +49,7 @@ public class AdminBootstrapInitializer implements ApplicationRunner {
         User user = userRepository.findByUsername(username).orElse(null);
         if (user != null) {
             if (!"ROLE_ADMIN".equals(user.getRole())) {
-                user.setRole("ROLE_ADMIN");
-                log.info("Configured bootstrap account '{}' was granted ROLE_ADMIN.", username);
+                throw new IllegalStateException("Bootstrap username belongs to a non-admin account: " + username);
             }
             if (resetPassword) {
                 user.setPasswordHash(passwordEncoder.encode(password));
