@@ -90,6 +90,6 @@ Java 21 · Spring Boot 3.2 · Spring Security · Spring Data JPA · PostgreSQL �
 
 ### PostgreSQL 운영 프로필 점검
 
-GitHub Actions는 배포 스키마를 임시 PostgreSQL에 적용하고 `prod` 프로필을 실행해 회원가입·로그인, 관리자 권한 차단과 통계 조회, Swagger 비활성화를 확인합니다. 테스트 계정과 데이터는 시연용입니다. 실제 운영 서버, HTTPS, 외부 AI·OAuth·메일과 MinIO 연결 검증은 별도입니다.
+GitHub Actions는 배포 스키마를 임시 PostgreSQL에 적용하고 `prod` 프로필을 실행해 회원가입·로그인, 관리자 권한 차단과 통계 조회, Swagger 비활성화, 테스트 이미지의 MinIO 저장과 프록시 조회를 확인합니다. 테스트 계정과 데이터는 시연용입니다. 실제 운영 서버, HTTPS, 외부 AI·OAuth·메일과 실제 운영 MinIO 연결 검증은 별도입니다.
 
 초기 관리자 아이디가 기존 일반 사용자와 같으면 서버가 시작을 중단합니다. 일반 사용자를 자동으로 관리자 승격하지 않으므로, 별도의 관리자 아이디를 지정하거나 권한 충돌을 먼저 확인하세요.
