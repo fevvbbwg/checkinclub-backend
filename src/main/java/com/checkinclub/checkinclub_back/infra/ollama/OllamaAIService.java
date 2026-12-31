@@ -13,6 +13,7 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 
 import com.checkinclub.checkinclub_back.domain.port.LlmPort;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -26,6 +27,9 @@ public class OllamaAIService implements LlmPort {
 
     @Value("${ollama.model}")
     private String model;
+
+    @Value("${ollama.timeout-seconds:10}")
+    private long timeoutSeconds;
 
     private final CloudLlmClient cloudLlmClient;
 
@@ -71,7 +75,7 @@ public class OllamaAIService implements LlmPort {
                     .bodyValue(requestBody)
                     .retrieve()
                     .bodyToMono(String.class)
-                    .block();
+                    .block(Duration.ofSeconds(timeoutSeconds));
 
             JsonNode root = objectMapper.readTree(response);
 
