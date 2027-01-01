@@ -15,6 +15,7 @@ public class AdminUserResponse {
     private String nickname;
     private String role;
     private String status;
+    private boolean testAccount;
     private Integer exp;
     private Integer pt;
     private Integer vehicleLevel;
@@ -32,6 +33,7 @@ public class AdminUserResponse {
                 .nickname(user.getNickname() != null ? user.getNickname() : "알수없음")
                 .role(user.getRole() != null ? user.getRole() : "ROLE_USER")
                 .status(user.getStatus() != null ? user.getStatus() : "ACTIVE")
+                .testAccount(Boolean.TRUE.equals(user.getTestAccount()))
                 .exp(user.getExp() != null ? user.getExp() : 0)
                 .pt(user.getPt() != null ? user.getPt() : 0)
                 .vehicleLevel(user.getVehicleLevel() != null ? user.getVehicleLevel() : 1)

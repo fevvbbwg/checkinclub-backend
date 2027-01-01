@@ -66,7 +66,8 @@ public class AuthController {
         String accessToken = jwtTokenProvider.createToken(
                 user.getUsername(),
                 user.getId(),
-                user.getRole()
+                user.getRole(),
+                user.getAdminSessionVersion() == null ? 0 : user.getAdminSessionVersion()
         );
         if (java.util.Set.of("ROLE_ADMIN", "ROLE_ADMIN_READ_ONLY").contains(user.getRole())) {
             AdminConsoleRecord session = new AdminConsoleRecord();

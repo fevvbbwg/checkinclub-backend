@@ -43,6 +43,10 @@ public class JwtTokenProvider {
     }
 
     public String createToken(String username, Long userId, String role) {
+        return createToken(username, userId, role, 0);
+    }
+
+    public String createToken(String username, Long userId, String role, int sessionVersion) {
         Claims claims = Jwts.claims();
         claims.put("userId", userId);
         claims.put("role", role);
@@ -55,10 +59,17 @@ public class JwtTokenProvider {
                 .setSubject(username)
                 .claim("userId", userId)
                 .claim("role", role)
+                .claim("sessionVersion", sessionVersion)
                 .setIssuedAt(now)
                 .setExpiration(validity)
                 .signWith(key)
                 .compact();
+    }
+
+    public int getSessionVersion(String token) {
+        Object version = Jwts.parserBuilder().setSigningKey(key).build()
+                .parseClaimsJws(token).getBody().get("sessionVersion");
+        return version instanceof Number number ? number.intValue() : 0;
     }
 
     public Authentication getAuthentication(String token) {

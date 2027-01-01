@@ -40,7 +40,8 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
         String accessToken = jwtTokenProvider.createToken(
                 user.getUsername(),
                 user.getId(),
-                user.getRole()
+                user.getRole(),
+                user.getAdminSessionVersion() == null ? 0 : user.getAdminSessionVersion()
         );
 
         // 4. 테스트용 리다이렉트 주소 설정 (Swagger)
@@ -114,7 +115,8 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
         String accessToken = jwtTokenProvider.createToken(
                 user.getUsername(),
                 user.getId(),
-                user.getRole()
+                user.getRole(),
+                user.getAdminSessionVersion() == null ? 0 : user.getAdminSessionVersion()
         );
 
         // 4. 리다이렉트 URL 설정

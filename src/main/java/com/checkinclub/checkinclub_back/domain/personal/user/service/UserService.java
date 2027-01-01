@@ -53,12 +53,15 @@ public class UserService {
 
     @Transactional
     public UserResponse createUser(SignupRequest signupRequest) {
+        if (userRepository.existsByUsername(signupRequest.getUsername())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 사용 중인 아이디입니다.");
+        }
+        if (userRepository.existsByEmail(signupRequest.getEmail())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 사용 중인 이메일입니다.");
+        }
+
         try {
             log.info("회원가입 시도: username={}, email={}", signupRequest.getUsername(), signupRequest.getEmail());
-
-            if (userRepository.existsByUsername(signupRequest.getUsername())) {
-                throw new RuntimeException("이미 존재하는 사용자 이름입니다.");
-            }
 
             // 1. 유저 정보 저장
             User user = User.builder()
@@ -122,7 +125,7 @@ public class UserService {
             User user = userRepository.findByUsername(principal.getUsername())
                     .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
 
-            String token = jwtTokenProvider.createToken(user.getUsername(), user.getId(), user.getRole());
+            String token = jwtTokenProvider.createToken(user.getUsername(), user.getId(), user.getRole(), user.getAdminSessionVersion() == null ? 0 : user.getAdminSessionVersion());
             if ("ROLE_ADMIN".equals(user.getRole())) {
                 AdminConsoleRecord session = new AdminConsoleRecord();
                 session.setRecordType("ADMIN_SESSION");
@@ -203,6 +206,28 @@ public class UserService {
     public AdminUserResponse getAdminUserDetail(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "존재하지 않는 사용자입니다."));
+        return AdminUserResponse.from(user);
+    }
+
+    @Transactional
+    public AdminUserResponse updateAdminTestAccount(Long userId, boolean testAccount) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "존재하지 않는 사용자입니다."));
+        if (List.of("ROLE_ADMIN", "ROLE_ADMIN_READ_ONLY").contains(user.getRole())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "관리자 계정은 회원 통계에서 자동으로 제외됩니다.");
+        }
+        user.setTestAccount(testAccount);
+        return AdminUserResponse.from(user);
+    }
+
+    @Transactional
+    public AdminUserResponse revokeAdminSessions(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "관리자 계정을 찾을 수 없습니다."));
+        if (!List.of("ROLE_ADMIN", "ROLE_ADMIN_READ_ONLY").contains(user.getRole())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "관리자 계정의 세션만 종료할 수 있습니다.");
+        }
+        user.setAdminSessionVersion(Math.addExact(user.getAdminSessionVersion() == null ? 0 : user.getAdminSessionVersion(), 1));
         return AdminUserResponse.from(user);
     }
 

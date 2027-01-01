@@ -35,8 +35,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if (token != null && jwtTokenProvider.validateToken(token)) {
             Authentication authentication = jwtTokenProvider.getAuthentication(token);
-            SecurityContextHolder.getContext().setAuthentication(authentication);
-            log.debug("인증 성공: {}, URI: {}", authentication.getName(), request.getRequestURI());
+            if (authentication.getPrincipal() instanceof CustomUserDetails principal
+                    && jwtTokenProvider.getSessionVersion(token) != (principal.getUser().getAdminSessionVersion() == null ? 0 : principal.getUser().getAdminSessionVersion())) {
+                SecurityContextHolder.clearContext();
+            } else {
+                SecurityContextHolder.getContext().setAuthentication(authentication);
+                log.debug("인증 성공: {}, URI: {}", authentication.getName(), request.getRequestURI());
+            }
         } else {
             log.debug("유효한 JWT 토큰이 없습니다. URI: {}", request.getRequestURI());
         }

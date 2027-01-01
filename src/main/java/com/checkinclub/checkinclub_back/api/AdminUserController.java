@@ -16,6 +16,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.Authentication;
 
 @Tag(name = "Admin User", description = "관리자 전용 회원 관리 API")
 @RestController
@@ -66,6 +67,32 @@ public class AdminUserController {
         AdminUserResponse response = userService.getAdminUserDetail(userId);
         return ResponseEntity.ok(ApiResponse.success(response, "회원 상세 정보 조회 성공"));
     }
+
+    @PatchMapping("/{userId}/test-account")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<AdminUserResponse>> updateTestAccount(@PathVariable Long userId, @RequestBody TestAccountInput input) {
+        if (input == null || input.reason() == null || input.reason().isBlank()) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "테스트 계정 구분 사유를 입력하세요.");
+        }
+        var updated = userService.updateAdminTestAccount(userId, input.testAccount());
+        audit.record(input.testAccount() ? "테스트 계정 제외" : "테스트 계정 집계 복원", "USER", userId, input.reason());
+        return ResponseEntity.ok(ApiResponse.success(updated, "회원 통계 구분을 저장했습니다."));
+    }
+
+    public record TestAccountInput(boolean testAccount, String reason) {}
+
+    @PostMapping("/{userId}/sessions/revoke")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<SessionRevokeResult>> revokeAdminSessions(@PathVariable Long userId, @RequestBody ActionReason input, Authentication authentication) {
+        if (input == null || input.reason() == null || input.reason().isBlank()) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "세션 종료 사유를 입력하세요.");
+        }
+        var updated = userService.revokeAdminSessions(userId);
+        audit.record("관리자 전체 세션 종료", "USER", userId, input.reason());
+        return ResponseEntity.ok(ApiResponse.success(new SessionRevokeResult(updated.getUsername(), authentication.getName().equals(updated.getUsername())), "관리자 세션을 종료했습니다."));
+    }
+
+    public record SessionRevokeResult(String username, boolean currentSessionRevoked) {}
 
     @Operation(summary = "회원의 크루 참여 이력 조회")
     @GetMapping("/{userId}/crews")

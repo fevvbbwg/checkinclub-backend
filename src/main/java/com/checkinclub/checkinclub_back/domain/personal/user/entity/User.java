@@ -40,6 +40,14 @@ public class User extends BaseEntity {
     @Column(nullable = false)
     private String status;
 
+    @Column(name = "is_test_account", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private Boolean testAccount = false;
+
+    @Column(name = "admin_session_version", nullable = false, columnDefinition = "integer default 0")
+    @Builder.Default
+    private Integer adminSessionVersion = 0;
+
     @Column(nullable = false)
     private String nickname;
 
